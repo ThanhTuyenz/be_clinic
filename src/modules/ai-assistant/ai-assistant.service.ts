@@ -90,8 +90,6 @@ export class AiAssistantService {
     }
 
     const historyStartedAt = Date.now();
-    // Only the latest assistant turn needs its structured card data. Avoid
-    // loading up to twelve package/proposal/payment snapshots with the text history.
     const [rows, lastMessage] = await Promise.all([
       this.prisma.message.findMany({
         where: { conversationId: conversation.id, sender: { in: ['USER', 'ASSISTANT'] } },
@@ -242,7 +240,7 @@ export class AiAssistantService {
       'Hôm nay: ' + new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' (Asia/Ho_Chi_Minh).',
       'Đề xuất trước đó chỉ để tham khảo, không bảo đảm còn chỗ: ' + JSON.stringify(previousProposal),
       'Các gói và bác sĩ đã hiển thị ở lượt trước, chỉ dùng khi khách chọn rõ: '
-        + JSON.stringify({ packages: this.compactPackages(last?.proposedPackages), doctors: this.compactDoctors(last?.doctors) }),
+      + JSON.stringify({ packages: this.compactPackages(last?.proposedPackages), doctors: this.compactDoctors(last?.doctors) }),
     ].join('\n');
 
     let answer = '';
@@ -402,19 +400,23 @@ export class AiAssistantService {
       throw new ServiceUnavailableException('Trợ lý AI đang gián đoạn. Vui lòng thử lại hoặc liên hệ cơ sở y tế.');
     });
     if (normalized.status !== 'completed') {
-      this.logger.warn({ event: 'ai_model_incomplete', stage, model,
+      this.logger.warn({
+        event: 'ai_model_incomplete', stage, model,
         status: normalized.status, reason: normalized.incomplete_details?.reason,
         maxOutputTokens: params.max_output_tokens, outputTokens: normalized.usage?.output_tokens,
-        reasoningTokens: normalized.usage?.output_tokens_details?.reasoning_tokens });
+        reasoningTokens: normalized.usage?.output_tokens_details?.reasoning_tokens
+      });
       throw new ServiceUnavailableException('Phản hồi AI chưa hoàn tất. Vui lòng thử lại.');
     }
-    this.logger.debug({ event: 'ai_model_completed', stage,
+    this.logger.debug({
+      event: 'ai_model_completed', stage,
       model, durationMs: Date.now() - startedAt, maxOutputTokens: params.max_output_tokens,
       reasoningEffort: reasoning?.effort,
       inputTokens: normalized.usage?.input_tokens, outputTokens: normalized.usage?.output_tokens,
       cachedInputTokens: normalized.usage?.input_tokens_details?.cached_tokens,
       reasoningTokens: normalized.usage?.output_tokens_details?.reasoning_tokens,
-      streamed: Boolean(onTextDelta && stage === 'chat') });
+      streamed: Boolean(onTextDelta && stage === 'chat')
+    });
     return normalized;
   }
 
@@ -510,7 +512,7 @@ export class AiAssistantService {
     ]);
     const catalog = { branches, specialties, bookingMethods };
     this.catalogCache = { value: catalog, expiresAt: Date.now() + 60_000 };
-    if (this.redis.isEnabled()) await this.redis.set(cacheKey, catalog, 60).catch(() => {});
+    if (this.redis.isEnabled()) await this.redis.set(cacheKey, catalog, 60).catch(() => { });
     return catalog;
   }
 
@@ -613,14 +615,14 @@ export class AiAssistantService {
         const doctors = 'doctors' in data ? data.doctors : [];
         state.doctors = doctors.filter(doc => (!specialtyIds.size || doc.specialties.some(specialty => specialtyIds.has(specialty.id)))
           && (!query || normalizeSearch(doc.fullName).includes(query))).slice(0, 6).map(doc => ({
-          id: doc.id, fullName: doc.fullName, title: doc.academicRank || undefined,
-          avatarUrl: doc.avatarUrl || null,
-          specialtyName: specialtyIds.size ? doc.specialties.filter(specialty => specialtyIds.has(specialty.id)).map(specialty => specialty.name).join(', ') : doc.specialtyName,
-          branchId: 'branchId' in doc && typeof doc.branchId === 'number' ? doc.branchId : Number(value('branchId')) || undefined,
-          branchName: 'branches' in doc ? doc.branches[0]?.name || '' : data.selectedBranch?.name || '',
-          consultationFee: bookingMethodCode === 'ONLINE_CONSULTATION' ? doc.onlineConsultationFee : doc.consultationFee,
-          bookingMethodCode,
-        }));
+            id: doc.id, fullName: doc.fullName, title: doc.academicRank || undefined,
+            avatarUrl: doc.avatarUrl || null,
+            specialtyName: specialtyIds.size ? doc.specialties.filter(specialty => specialtyIds.has(specialty.id)).map(specialty => specialty.name).join(', ') : doc.specialtyName,
+            branchId: 'branchId' in doc && typeof doc.branchId === 'number' ? doc.branchId : Number(value('branchId')) || undefined,
+            branchName: 'branches' in doc ? doc.branches[0]?.name || '' : data.selectedBranch?.name || '',
+            consultationFee: bookingMethodCode === 'ONLINE_CONSULTATION' ? doc.onlineConsultationFee : doc.consultationFee,
+            bookingMethodCode,
+          }));
         return state.doctors.length
           ? `Dưới đây là các bác sĩ${requested.length ? ' chuyên khoa ' + requested.map(specialty => specialty.name).join(', ') : ''} khớp yêu cầu tìm kiếm.`
           : requested.length ? `Chưa tìm thấy bác sĩ chuyên khoa ${requested.map(specialty => specialty.name).join(', ')} đáp ứng các điều kiện bạn chọn. Bạn có thể đổi cơ sở hoặc hình thức khám.`
@@ -702,9 +704,11 @@ export class AiAssistantService {
   // trusted IDs, method compatibility and the user's date choice.
   private async searchAvailableSlots(schedule: ScheduleState, state: State) {
     state.proposal = null;
-    const dto = { branchId: schedule.branchId, bookingMethodCode: schedule.bookingMethodCode,
+    const dto = {
+      branchId: schedule.branchId, bookingMethodCode: schedule.bookingMethodCode,
       doctorId: schedule.doctorId || undefined, servicePackageId: schedule.servicePackageId || undefined,
-      date: schedule.date || undefined };
+      date: schedule.date || undefined
+    };
     const data = await this.flow.getBookingSlots(dto);
     const slot = data.slots.find(slot => !slot.isFull && (!schedule.period || slot.period === schedule.period)
       && (!schedule.startTime || slot.startTime === schedule.startTime));

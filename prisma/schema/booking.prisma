@@ -16,7 +16,7 @@ model BookingOrder {
   account         User               @relation(fields: [accountId], references: [id], onDelete: Restrict)
   appointments    Appointment[]
   invoice         Invoice?
-  voucherUsages   VoucherUsage[]
+  voucherUsage    VoucherUsage?
 
   @@index([accountId, status])
   @@index([status, createdAt])
@@ -122,7 +122,7 @@ model VoucherUsage {
   id             Int           @id @default(autoincrement())
   voucherId      String        @map("voucher_id") @db.Uuid
   accountId      String        @map("account_id") @db.Uuid
-  bookingOrderId String?       @map("booking_order_id") @db.Uuid
+  bookingOrderId String?       @unique @map("booking_order_id") @db.Uuid
   appointmentId  String?       @map("appointment_id") @db.Uuid
   discountAmount Decimal       @map("discount_amount") @db.Decimal(12, 2)
   usedAt         DateTime      @default(now()) @map("used_at") @db.Timestamptz(3)

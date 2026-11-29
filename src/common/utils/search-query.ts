@@ -97,8 +97,8 @@ export function parseSearchIntent(query: string): SearchIntent {
 export function searchTextScore(query: string, target: string): number {
   if (!query.trim() || !target.trim()) return 0;
   const accented = foldSearch(query) !== query.toLowerCase().normalize('NFC');
-  // The common Vietnamese name and the catalog term denote the same condition.
-  // Canonicalize whole phrases on both sides; retain the original accent policy.
+
+
   const canonical = (value: string) => replaceSearchText(value, /\btieu duong\b/g, () => 'đái tháo đường');
   const q = cleanSearchText(accented ? canonical(query) : normalizeSearch(canonical(query)));
   const t = cleanSearchText(accented ? canonical(target) : normalizeSearch(canonical(target)));
@@ -107,14 +107,11 @@ export function searchTextScore(query: string, target: string): number {
   if (t.split(' ').length >= 2 && ` ${q} `.includes(` ${t} `)) return 3.5;
   const tokens = [...new Set(q.split(' ').filter(Boolean))];
   const targetTokens = new Set(t.split(' '));
-  // All meaningful query words must match; one generic "đau" cannot match "đau đầu".
   return tokens.length > 1 && tokens.every(token => targetTokens.has(token)) ? 2.5 : 0;
 }
 
-/** Conservative typo fallback: one edit, one changed word, and a specific exact anchor. */
 export function searchTypoScore(query: string, target: string): number {
   const q = normalizeSearch(query);
-  // Accented clinical words retain strict matching (e.g. tai/tái and dày/dây).
   if (cleanSearchText(query) !== q || q.length > 60) return 0;
   const tokens = [...new Set(q.split(' ').filter(Boolean))];
   if (tokens.length < 2 || tokens.length > 5) return 0;

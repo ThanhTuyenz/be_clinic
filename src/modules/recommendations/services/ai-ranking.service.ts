@@ -24,7 +24,7 @@ export type RankingContext = { candidates: RankingCandidate[] } & (
 );
 interface RankingSelection {
   packageId: number;
-  relevance?: string; profileQuote?: string; packageQuote?: string; basis?: string
+  relevance?: string; profileQuote?: string; packageQuote?: string; basis?: string; reason?: string;
 }
 
 @Injectable()
@@ -79,10 +79,10 @@ export class AiRankingService {
                     properties: {
                       packageId: { type: 'integer', enum: context.candidates.map(candidate => candidate.id) },
                       relevance: { type: 'string', enum: ['DIRECT', 'SUPPORTING'] },
-                      ...(context.source === 'PROFILE' ? { basis: { type: 'string', enum: ['CLINICAL', 'ROUTINE'] }, profileQuote: { type: 'string' }, packageQuote: { type: 'string' } } : {}),
+                      ...(context.source === 'PROFILE' ? { basis: { type: 'string', enum: ['CLINICAL', 'ROUTINE'] }, profileQuote: { type: 'string' }, packageQuote: { type: 'string' }, reason: { type: 'string' } } : {}),
                     },
                     required: ['packageId', 'relevance',
-                      ...(context.source === 'PROFILE' ? ['basis', 'profileQuote', 'packageQuote'] : [])],
+                      ...(context.source === 'PROFILE' ? ['basis', 'profileQuote', 'packageQuote', 'reason'] : [])],
                   },
                 },
               },
@@ -133,8 +133,9 @@ export class AiRankingService {
           specialtyName: match.specialtyName,
           badge: context.source === 'BEHAVIOR' ? this.behaviorBadge(match) : routine ? 'Tham khảo khám định kỳ' : 'Theo hồ sơ sức khỏe',
           clinicalReason: context.source === 'BEHAVIOR' ? this.behaviorReason(match)
-            : routine ? `Gợi ý tham khảo theo thông tin hồ sơ. Nội dung gói: “${this.limitText(sel.packageQuote, 130)}”.`
-              : `Hồ sơ ghi nhận “${this.limitText(sel.profileQuote, 110)}”. Nội dung gói: “${this.limitText(sel.packageQuote, 130)}”.`,
+            : this.limitText(sel.reason, 220) || (routine
+              ? `Gợi ý tham khảo theo thông tin hồ sơ. Nội dung gói: “${this.limitText(sel.packageQuote, 130)}”.`
+              : `Hồ sơ ghi nhận “${this.limitText(sel.profileQuote, 110)}”. Nội dung gói: “${this.limitText(sel.packageQuote, 130)}”.`),
           sourceType: finalSourceType,
         });
         if (result.length >= TELEMETRY_CONFIG.SOURCE_PACKAGES_LIMIT) break;
@@ -200,6 +201,7 @@ Tuổi, giới tính, BMI và lối sống là thông tin để đánh giá đ�
 Với CLINICAL, chỉ hiển thị DIRECT; thông tin chỉ bổ trợ thì SUPPORTING hoặc bỏ gói.
 profileQuote: với CLINICAL, trích nguyên văn từ medicalHistory hoặc familyHistory; với ROUTINE, trích nguyên văn một thông tin trong profileFacts. Không trích câu phủ định bệnh để làm bằng chứng mắc bệnh; không biến bệnh của người thân thành bệnh của bệnh nhân.
 packageQuote: trích nguyên văn tên, mô tả hoặc triệu chứng của gói giải quyết đúng mối quan tâm hoặc thông tin sức khỏe đó.
+reason: viết 1–2 câu tiếng Việt tự nhiên, rõ ràng (tối đa ~200 ký tự) giải thích vì sao gói khám này phù hợp với thông tin hồ sơ vừa nêu (hỗ trợ theo dõi/tầm soát gì); không chẩn đoán khẳng định bệnh và không thay thế bác sĩ.
 Không loại gói giải quyết cùng nhu cầu chỉ vì khác cơ sở hoặc trong/ngoài giờ; không tự suy đoán cơ sở/giờ người dùng muốn.
 evidenceSignals là cụm từ khớp chữ; retrievalScore chỉ là độ gần nghĩa, không phải xác nhận y khoa. Có thể trả selectedPackages rỗng.`
         : `Chỉ dùng hành vi đã cung cấp. RECENT_VIEW là gói thực sự đã xem, có viewCount và lastViewedAt.

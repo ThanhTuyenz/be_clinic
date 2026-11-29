@@ -63,7 +63,6 @@ export class SearchService {
     const result = await this.runSearch(query, branchId);
     result.behaviorRecorded = false;
     if (!result.partial && query.trim().length >= 2 && (context.sessionId || context.accountId)) {
-      // Reuse the actual search ranking for behavior recommendations.
       const behavior = await this.recommendations.trackUserBehavior({
         sessionId: context.sessionId, actionType: TrackingActionType.SEARCH, searchQuery: query.trim(),
         searchPackageIds: result.packages.map(pkg => pkg.id),
@@ -80,13 +79,15 @@ export class SearchService {
     if (!query || !query.trim()) {
       return { query: '', total: 0, packages: [], doctors: [], branches: [] };
     }
+
     const originalQuery = query.trim();
     let q = originalQuery;
-    // Resolve an explicitly named branch before retrieving candidates.
+
     const availableBranches = await this.prisma.branch.findMany({
       where: { isActive: true },
       select: { id: true, code: true, name: true, address: true, phoneNumber: true },
     });
+
     if (!branchId && /\b(co so|chi nhanh)\b/.test(normalizeSearch(q))) {
       const matches = availableBranches.filter(branch => {
         const alias = normalizeSearch(branch.name).replace(/^vitacare\s*/, '');
@@ -99,7 +100,7 @@ export class SearchService {
       }
     }
 
-    // 1. Thực thi đồng thời 3 luồng tìm kiếm song song
+
     const results = await Promise.allSettled([
       parseSearchIntent(originalQuery).entity === 'doctor' ? Promise.resolve([]) : this.searchPackages(q, branchId),
       this.searchDoctors(q, branchId),
@@ -135,7 +136,6 @@ export class SearchService {
 
       const results = await this.ranking.rank(q, candidatePackages, 6);
 
-      // Constraints and ranking are applied once by the retrieval engine.
       return results
         .map((r) => ({
           id: r.package.id,
@@ -144,7 +144,7 @@ export class SearchService {
           price: r.package.price,
           durationMin: r.package.durationMin,
           specialtyName: r.package.specialtyName,
-          similarityScore: Number(r.score.toFixed(6)), // RRF score for text queries; not cosine similarity or confidence.
+          similarityScore: Number(r.score.toFixed(6)),
           description: r.package.description,
           branchId: r.package.branchId,
           bookingMethodCode: r.package.bookingMethodCode,
@@ -181,19 +181,21 @@ export class SearchService {
 
       return matched.filter(doc => matchesSearchConstraints(intent, { price: Number(doc.consultationFee) })
         && matchesSearchExclusions(intent, [doc.user?.fullName, doc.academicRank, ...doc.specialties.map(s => s.specialty.name)]))
-        .map(doc => ({ doc, score: Math.max(
-        searchTextScore(intent.text, doc.user?.fullName || ''),
-        searchTextScore(intent.text, doc.academicRank || ''),
-        ...doc.specialties.map(s => searchTextScore(intent.text, s.specialty.name)),
-      ) })).filter(hit => hit.score > 0).sort((a, b) => b.score - a.score || a.doc.id.localeCompare(b.doc.id))
+        .map(doc => ({
+          doc, score: Math.max(
+            searchTextScore(intent.text, doc.user?.fullName || ''),
+            searchTextScore(intent.text, doc.academicRank || ''),
+            ...doc.specialties.map(s => searchTextScore(intent.text, s.specialty.name)),
+          )
+        })).filter(hit => hit.score > 0).sort((a, b) => b.score - a.score || a.doc.id.localeCompare(b.doc.id))
         .slice(0, 4).map(({ doc }) => ({
-        id: doc.id,
-        fullName: doc.user?.fullName || 'Bác sĩ',
-        academicRank: doc.academicRank || 'Bác sĩ',
-        specialties: doc.specialties.map((s) => s.specialty?.name).filter(Boolean) as string[],
-        experienceYears: doc.experienceYears || 0,
-        avatarUrl: doc.avatarUrl || null,
-      }));
+          id: doc.id,
+          fullName: doc.user?.fullName || 'Bác sĩ',
+          academicRank: doc.academicRank || 'Bác sĩ',
+          specialties: doc.specialties.map((s) => s.specialty?.name).filter(Boolean) as string[],
+          experienceYears: doc.experienceYears || 0,
+          avatarUrl: doc.avatarUrl || null,
+        }));
     } catch (err: any) {
       this.logger.warn(`[SemanticSearch] searchDoctors error: ${err?.message}`);
       throw err;
@@ -206,9 +208,11 @@ export class SearchService {
   private async searchBranches(q: string, branches: SemanticSearchResult['branches']) {
     const intent = parseSearchIntent(q);
     if (!intent.text) return [];
-    return branches.filter(branch => matchesSearchExclusions(intent, [branch.name, branch.address])).map(branch => ({ branch, score: Math.max(
-      searchTextScore(intent.text, branch.name), searchTextScore(intent.text, branch.address),
-    ) })).filter(hit => hit.score > 0).sort((a, b) => b.score - a.score).slice(0, 3).map(hit => hit.branch);
+    return branches.filter(branch => matchesSearchExclusions(intent, [branch.name, branch.address])).map(branch => ({
+      branch, score: Math.max(
+        searchTextScore(intent.text, branch.name), searchTextScore(intent.text, branch.address),
+      )
+    })).filter(hit => hit.score > 0).sort((a, b) => b.score - a.score).slice(0, 3).map(hit => hit.branch);
   }
 
   /**
