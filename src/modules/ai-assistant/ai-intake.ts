@@ -3,14 +3,27 @@ import type { ResponseFormatTextJSONSchemaConfig } from 'openai/resources/respon
 import { isScheduleState, SCHEDULE_PROPERTIES, type ScheduleState } from './ai-schedule-state.js';
 
 export type IntakeRoute = 'DIRECT' | 'OUT_OF_SCOPE' | 'URGENT';
-export type IntakeAction = 'FIND_PACKAGES' | 'FIND_SCHEDULE' | 'OTHER';
+export type PolicyTopic = 'BRANCHES' | 'REFUND_CANCEL' | 'INSURANCE' | 'PAYMENT_BOOKING' | 'ALL';
+export type IntakeAction =
+  | 'FIND_PACKAGES'
+  | 'FIND_DOCTORS'
+  | 'FIND_SCHEDULE'
+  | 'SHOW_APPOINTMENTS'
+  | 'CHECK_PAYMENT'
+  | 'CLINIC_INFO'
+  | 'OTHER';
 
 export interface IntakeDecision {
   route: IntakeRoute;
   action: IntakeAction;
   message: string;
   packageQuery: string | null;
+  doctorQuery: string | null;
+  specialtyName: string | null;
+  doctorMethod: 'CONSULTATION' | 'ONLINE_CONSULTATION' | null;
   branchName: string | null;
+  appointmentReference: string | null;
+  policyTopic: PolicyTopic | null;
   schedule: ScheduleState | null;
 }
 
@@ -31,27 +44,51 @@ Nếu vừa có triệu chứng vừa yêu cầu một dịch vụ cụ thể, g
 
 Action:
 - FIND_PACKAGES: DIRECT khi tìm danh sách hoặc giá gói/dịch vụ theo tên hay điều kiện được nêu rõ. Không dùng để tư vấn chọn chuyên khoa.
-- FIND_SCHEDULE: DIRECT khi tìm lịch trống/đặt lịch cho gói hoặc bác sĩ, hoặc bổ sung thông tin còn thiếu của yêu cầu lịch.
-- OTHER: tìm bác sĩ, thông tin cơ sở/chính sách, quản lý lịch, thanh toán, chào hỏi; luôn dùng cho OUT_OF_SCOPE và URGENT.
-message luôn để rỗng; backend trả thông báo phạm vi cố định cho OUT_OF_SCOPE/URGENT. Các route này đặt packageQuery, branchName và schedule=null.
+- FIND_DOCTORS: DIRECT khi tìm/gợi ý bác sĩ theo tên, chuyên khoa, cơ sở hoặc hình thức khám (trực tiếp/trực tuyến) do người dùng nêu rõ. Không dùng để tự chọn chuyên khoa từ triệu chứng.
+- FIND_SCHEDULE: DIRECT khi tìm lịch trống/đặt lịch cho gói hoặc bác sĩ đã chọn (hoặc nêu rõ bác sĩ cụ thể), hoặc bổ sung thông tin còn thiếu của yêu cầu lịch.
+- SHOW_APPOINTMENTS: DIRECT khi người dùng muốn xem các lịch hẹn đã đặt, hoặc muốn hủy/đổi lịch hẹn.
+- CHECK_PAYMENT: DIRECT khi hỏi đã thanh toán/nhận tiền/hoàn tiền chưa.
+- CLINIC_INFO: DIRECT khi hỏi địa chỉ, hotline, email, giờ mở cửa cơ sở hoặc chính sách hủy/đổi lịch, hoàn tiền, bảo hiểm, thanh toán.
+- OTHER: chào hỏi, cảm ơn, hỏi khả năng/cách dùng trợ lý, hướng dẫn đặt lịch, đặt cho người thân hoặc hỏi đáp chung; luôn dùng cho OUT_OF_SCOPE và URGENT.
+- Với OUT_OF_SCOPE và URGENT: message luôn để rỗng (backend trả thông báo cố định); tất cả các trường phụ = null.
+- Với các action có tool (FIND_PACKAGES, FIND_DOCTORS, FIND_SCHEDULE, SHOW_APPOINTMENTS, CHECK_PAYMENT, CLINIC_INFO): message để rỗng.
+- Với DIRECT + OTHER: viết trực tiếp câu trả lời ngắn gọn, tự nhiên bằng tiếng Việt (2–4 câu) vào trường message:
+  + Khả năng hỗ trợ: tìm gói khám, tìm bác sĩ, xem lịch trống, đặt/hủy/đổi lịch hẹn, kiểm tra thanh toán/hoàn tiền và thông tin/chính sách phòng khám.
+  + Quy trình đặt lịch qua chat: tìm gói/bác sĩ -> bấm “Đặt lịch” trên thẻ -> chọn hồ sơ khám, cơ sở, ngày và khung giờ trống -> bấm “Tạo phiếu khám nháp” -> bấm “Xác nhận & Tạo mã thanh toán” -> quét mã VietQR PayOS (chatbot tự động báo kết quả đặt lịch vào khung chat).
+  + Đăng nhập & đặt cho người thân: tra cứu không cần đăng nhập; khi đặt lịch cần đăng nhập, nếu đặt cho người thân thì tạo hồ sơ người thân tại mục Hồ sơ bệnh nhân (/profile/records) rồi chọn trong ô “Hồ sơ khám” ngay trên form.
+  + Không tự bịa giá, lịch trống, chính sách hay chẩn đoán bệnh/tư vấn triệu chứng.
+Các trường không thuộc action hiện tại luôn để null.
 
 Dữ liệu đầu ra:
 - FIND_PACKAGES: packageQuery là từ khóa dịch vụ ngắn và điều kiện người dùng nêu rõ (tuổi/giới/giá nếu có). branchName là cơ sở đã nêu. Nếu có yêu cầu ngày/buổi/giờ thì điền schedule; nếu không thì null. schedule.packageQuery=packageQuery, các ID bác sĩ/gói và doctorQuery=null.
+- FIND_DOCTORS: doctorQuery là tên bác sĩ ngắn nếu người dùng nêu tên (nếu chỉ nêu chuyên khoa thì null). specialtyName là tên chuyên khoa người dùng nêu rõ (ví dụ "Tim mạch", "Mắt"). doctorMethod là ONLINE_CONSULTATION nếu yêu cầu tư vấn trực tuyến, CONSULTATION nếu khám trực tiếp hoặc không nêu rõ. branchName là cơ sở đã nêu. Nếu có yêu cầu ngày/buổi/giờ thì điền schedule; nếu không thì null.
 - FIND_SCHEDULE: schedule là trạng thái tiếp theo đầy đủ, giữ lựa chọn cũ khi chỉ bổ sung phần thiếu, xóa trường mâu thuẫn khi đổi yêu cầu. Chỉ dùng ID từ state/card backend; nếu chưa có ID dùng packageQuery hoặc doctorQuery. Không tự chọn card đầu tiên; không điền đồng thời gói và bác sĩ.
-- OTHER: packageQuery, branchName, schedule=null.
+- SHOW_APPOINTMENTS: tất cả các trường phụ = null.
+- CHECK_PAYMENT: appointmentReference là mã lịch hẹn hoặc UUID nếu người dùng cung cấp rõ, không đoán (không rõ thì null).
+- CLINIC_INFO: branchName là tên cơ sở nếu có nêu; policyTopic là BRANCHES (địa chỉ/giờ mở cửa/hotline), REFUND_CANCEL (hủy/đổi lịch/hoàn tiền), INSURANCE (bảo hiểm), PAYMENT_BOOKING (thanh toán/đặt lịch) hoặc ALL.
+- OTHER: tất cả các trường phụ = null.
 - Ngày dùng YYYY-MM-DD theo today của backend. earliestDate=true chỉ khi người dùng muốn/đồng ý chọn sớm nhất. Chưa chọn ngày thì date=null, earliestDate=false. Xóa startTime khi đổi ngày/buổi nếu không yêu cầu giữ giờ.
 - Không suy ra hình thức khám từ giá/buổi: CONSULTATION là bác sĩ trực tiếp, ONLINE_CONSULTATION là trực tuyến, SPECIALTY_EXAM là chuyên khoa trong giờ, AFTER_HOURS là ngoài giờ; không rõ thì null. Sáng/chiều/tối là MORNING/AFTERNOON/EVENING; giờ cụ thể HH:mm.`;
+
+const POLICY_TOPICS = ['BRANCHES', 'REFUND_CANCEL', 'INSURANCE', 'PAYMENT_BOOKING', 'ALL'] as const;
+const INTAKE_ACTIONS = ['FIND_PACKAGES', 'FIND_DOCTORS', 'FIND_SCHEDULE', 'SHOW_APPOINTMENTS', 'CHECK_PAYMENT', 'CLINIC_INFO', 'OTHER'] as const;
 
 export const INTAKE_FORMAT: ResponseFormatTextJSONSchemaConfig = {
   type: 'json_schema', name: 'booking_intake', strict: true,
   schema: {
-    type: 'object', additionalProperties: false, required: ['route', 'action', 'message', 'packageQuery', 'branchName', 'schedule'],
+    type: 'object', additionalProperties: false,
+    required: ['route', 'action', 'message', 'packageQuery', 'doctorQuery', 'specialtyName', 'doctorMethod', 'branchName', 'appointmentReference', 'policyTopic', 'schedule'],
     properties: {
       route: { type: 'string', enum: ['DIRECT', 'OUT_OF_SCOPE', 'URGENT'] },
-      action: { type: 'string', enum: ['FIND_PACKAGES', 'FIND_SCHEDULE', 'OTHER'] },
+      action: { type: 'string', enum: [...INTAKE_ACTIONS] },
       message: { type: 'string' },
       packageQuery: { type: ['string', 'null'] },
+      doctorQuery: { type: ['string', 'null'] },
+      specialtyName: { type: ['string', 'null'] },
+      doctorMethod: { type: ['string', 'null'], enum: ['CONSULTATION', 'ONLINE_CONSULTATION', null] },
       branchName: { type: ['string', 'null'] },
+      appointmentReference: { type: ['string', 'null'] },
+      policyTopic: { type: ['string', 'null'], enum: [...POLICY_TOPICS, null] },
       schedule: {
         type: ['object', 'null'], additionalProperties: false,
         required: Object.keys(SCHEDULE_PROPERTIES), properties: SCHEDULE_PROPERTIES
@@ -60,24 +97,34 @@ export const INTAKE_FORMAT: ResponseFormatTextJSONSchemaConfig = {
   },
 };
 
+const isOptionalText = (v: unknown, max = 200) => v === null || (typeof v === 'string' && v.length <= max);
+
 export function parseIntake(text: string): IntakeDecision {
   try {
     const value = JSON.parse(text);
     if (!value || !['DIRECT', 'OUT_OF_SCOPE', 'URGENT'].includes(value.route)
-      || !['FIND_PACKAGES', 'FIND_SCHEDULE', 'OTHER'].includes(value.action)
+      || !INTAKE_ACTIONS.includes(value.action)
       || typeof value.message !== 'string' || value.message.length > 1500
-      || (value.packageQuery !== null && (typeof value.packageQuery !== 'string' || value.packageQuery.length > 200))
-      || (value.branchName !== null && (typeof value.branchName !== 'string' || value.branchName.length > 200))
+      || !isOptionalText(value.packageQuery) || !isOptionalText(value.doctorQuery)
+      || !isOptionalText(value.specialtyName) || !isOptionalText(value.branchName)
+      || !isOptionalText(value.appointmentReference)
+      || (value.doctorMethod !== null && !['CONSULTATION', 'ONLINE_CONSULTATION'].includes(value.doctorMethod))
+      || (value.policyTopic !== null && !POLICY_TOPICS.includes(value.policyTopic))
       || (value.action === 'FIND_PACKAGES' && !value.packageQuery?.trim())
-      || (value.route !== 'DIRECT' && (value.action !== 'OTHER' || value.packageQuery !== null || value.branchName !== null || value.schedule !== null))
-      || (value.action === 'FIND_SCHEDULE' && value.route !== 'DIRECT')
+      || (value.route !== 'DIRECT' && (value.action !== 'OTHER' || value.message !== '' || value.packageQuery !== null || value.doctorQuery !== null || value.specialtyName !== null || value.doctorMethod !== null || value.branchName !== null || value.appointmentReference !== null || value.policyTopic !== null || value.schedule !== null))
       || (value.action === 'FIND_SCHEDULE' ? !isScheduleState(value.schedule)
-        : value.action === 'FIND_PACKAGES' ? value.schedule !== null && !isScheduleState(value.schedule)
+        : (value.action === 'FIND_PACKAGES' || value.action === 'FIND_DOCTORS') ? value.schedule !== null && !isScheduleState(value.schedule)
           : value.schedule !== null)
       ) throw new Error();
     return {
       route: value.route, action: value.action, message: value.message.trim(),
-      packageQuery: value.packageQuery?.trim() || null, branchName: value.branchName?.trim() || null,
+      packageQuery: value.packageQuery?.trim() || null,
+      doctorQuery: value.doctorQuery?.trim() || null,
+      specialtyName: value.specialtyName?.trim() || null,
+      doctorMethod: value.doctorMethod || null,
+      branchName: value.branchName?.trim() || null,
+      appointmentReference: value.appointmentReference?.trim() || null,
+      policyTopic: value.policyTopic || null,
       schedule: value.schedule
     };
   } catch {

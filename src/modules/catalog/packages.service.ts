@@ -18,6 +18,7 @@ export interface GetPackagesQueryDto {
   maxPrice?: number | string;
   sortBy?: string;
   type?: 'all' | 'health-package' | 'specialty';
+  bookingMethodCode?: string;
   needPagination?: boolean;
 }
 
@@ -80,7 +81,8 @@ export class PackagesService {
     }
 
     const bookingMethodCode =
-      type === 'health-package' ? 'HEALTH_PACKAGE' : type === 'specialty' ? 'SPECIALTY_EXAM' : undefined;
+      query.bookingMethodCode ||
+      (type === 'health-package' ? 'HEALTH_PACKAGE' : type === 'specialty' ? 'SPECIALTY_EXAM' : undefined);
 
     conditions.push(await packageDeploymentWhere(this.prisma, effectiveBranchId, bookingMethodCode));
 

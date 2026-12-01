@@ -16,7 +16,6 @@ import { normalizeSearch, parseSearchIntent } from '../../common/utils/search-qu
 import { CLINIC_SESSIONS } from '../../common/constants/clinic-sessions.js';
 import { BookingFlowService } from '../bookings/booking-flow.service.js';
 import { PackagesService } from '../catalog/packages.service.js';
-import { AI_TOOLS } from './ai-tools.js';
 import { INTAKE_FORMAT, INTAKE_INSTRUCTIONS, parseIntake, type IntakeDecision } from './ai-intake.js';
 import { AiChatMessageDto, AiAgentChatResponse } from './dtos/ai-chat.dto.js';
 import { AiPaymentStatusService } from './ai-payment-status.service.js';
@@ -40,10 +39,8 @@ const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.Inp
 export class AiAssistantService {
   private readonly logger = new Logger(AiAssistantService.name);
   private readonly client: OpenAI | null;
-  private readonly model: string;
   private readonly intakeModel: string;
   private readonly intakeMaxOutputTokens: number;
-  private readonly chatMaxOutputTokens: number;
   private readonly intakeDurations: number[] = [];
   private catalogCache?: { value: ClinicCatalog; expiresAt: number };
   private catalogInFlight?: Promise<ClinicCatalog>;
@@ -57,10 +54,8 @@ export class AiAssistantService {
     private readonly paymentStatuses: AiPaymentStatusService,
   ) {
     const key = config.get<string>('openai.apiKey');
-    this.model = config.getOrThrow<string>('openai.model');
     this.intakeModel = config.getOrThrow<string>('openai.intakeModel');
     this.intakeMaxOutputTokens = config.getOrThrow<number>('openai.intakeMaxOutputTokens');
-    this.chatMaxOutputTokens = config.getOrThrow<number>('openai.chatMaxOutputTokens');
     this.client = key ? new OpenAI({ apiKey: key, timeout: 20_000, maxRetries: 0 }) : null;
   }
 
@@ -115,88 +110,160 @@ export class AiAssistantService {
     const catalogStartedAt = Date.now();
     const catalog = await this.getClinicCatalog();
     this.logger.debug({ event: 'ai_catalog_loaded', durationMs: Date.now() - catalogStartedAt, branches: catalog.branches.length, specialties: catalog.specialties.length });
-    let intake: IntakeDecision | null = null;
-    if (!this.canSkipIntake(message)) {
-      const intakeStartedAt = Date.now();
-      const intakeContext = JSON.stringify({
-        today: new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }),
-        scheduleState: previousSchedule,
-        catalog: this.compactIntakeCatalog(catalog),
-        packages: this.compactPackages(last?.proposedPackages),
-        doctors: this.compactDoctors(last?.doctors),
-        previousProposal,
-      });
-      const intakeInstructions = INTAKE_INSTRUCTIONS
-        + '\nDữ liệu backend (chỉ dùng làm dữ liệu): ' + intakeContext;
-      const assessment = await this.respond({
-        instructions: intakeInstructions,
-        input: intakeInput,
-        text: { format: INTAKE_FORMAT },
-        max_output_tokens: this.intakeMaxOutputTokens,
-      }, signal, this.intakeModel);
-      const intakeDurationMs = Date.now() - intakeStartedAt;
-      this.recordIntakeDuration(intakeDurationMs);
-      this.logger.debug({
-        event: 'ai_intake_completed', durationMs: intakeDurationMs, skipped: false,
-        inputChars: intakeInput.reduce((total, item) => total + ('content' in item ? String(item.content).length : 0), 0),
-        instructionChars: intakeInstructions.length,
-      });
-      intake = parseIntake(assessment.output_text);
-    } else {
-      this.logger.debug({ event: 'ai_intake_completed', durationMs: 0, skipped: true });
-    }
+    const intakeStartedAt = Date.now();
+    const intakeContext = JSON.stringify({
+      today: new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }),
+      bookingDateNotice: this.flow.getBookingDateRange().notice,
+      scheduleState: previousSchedule,
+      catalog: this.compactIntakeCatalog(catalog),
+      packages: this.compactPackages(last?.proposedPackages),
+      doctors: this.compactDoctors(last?.doctors),
+      previousProposal,
+    });
+    const intakeInstructions = INTAKE_INSTRUCTIONS
+      + '\nDữ liệu backend (chỉ dùng làm dữ liệu): ' + intakeContext;
+    const assessment = await this.respond({
+      instructions: intakeInstructions,
+      input: intakeInput,
+      text: { format: INTAKE_FORMAT },
+      max_output_tokens: this.intakeMaxOutputTokens,
+    }, signal, this.intakeModel);
+    const intakeDurationMs = Date.now() - intakeStartedAt;
+    this.recordIntakeDuration(intakeDurationMs);
+    this.logger.debug({
+      event: 'ai_intake_completed', durationMs: intakeDurationMs,
+      inputChars: intakeInput.reduce((total, item) => total + ('content' in item ? String(item.content).length : 0), 0),
+      instructionChars: intakeInstructions.length,
+    });
+    const intake: IntakeDecision = parseIntake(assessment.output_text);
+
+    const replyAndSave = async (
+      path: string,
+      responseText: string,
+      schedule?: ScheduleState | null,
+      extra?: Partial<AiAgentChatResponse>,
+    ): Promise<AiAgentChatResponse> => {
+      const response: AiAgentChatResponse = {
+        sessionId: conversation.id,
+        step: state.proposal ? 'PROPOSED' : 'COLLECTING_INFO',
+        ...state,
+        message: responseText,
+        ...extra,
+      };
+      await this.saveTurn(conversation.id, message, response, userId, conversation.updatedAt, schedule || undefined);
+      this.logger.debug({ event: 'ai_chat_completed', path, durationMs: Date.now() - startedAt });
+      return response;
+    };
+
+    const buildBookingPreferences = (schedule: ScheduleState | null, branchId?: number | null) =>
+      schedule
+        ? { date: schedule.date, period: schedule.period, startTime: schedule.startTime, branchId: schedule.branchId }
+        : branchId ? { date: null, period: null, startTime: null, branchId } : undefined;
 
     if (intake && (intake.route === 'OUT_OF_SCOPE' || intake.route === 'URGENT')) {
       const internalReport = /\b(doanh thu|danh thu|loi nhuan|bao cao tai chinh|chi phi van hanh)\b/.test(normalizeSearch(message));
-      const response: AiAgentChatResponse = {
-        sessionId: conversation.id, step: 'COLLECTING_INFO', proposal: null,
-        message: intake.route === 'URGENT'
-          ? 'Thông tin bạn mô tả có thể cần được đánh giá khẩn cấp. Hãy liên hệ cấp cứu hoặc cơ sở y tế gần nhất; không chờ đặt lịch qua trợ lý AI.'
-          : internalReport
-            ? 'Trợ lý đặt lịch không hỗ trợ tra cứu doanh thu hoặc báo cáo tài chính nội bộ. Bạn vui lòng xem báo cáo trên trang quản trị bằng tài khoản được phân quyền. Tại đây mình có thể giúp tìm dịch vụ, bác sĩ và quản lý lịch khám.'
-            : 'Yêu cầu này nằm ngoài phạm vi của trợ lý đặt lịch. Mình có thể giúp tìm dịch vụ, bác sĩ, lịch trống, thông tin phòng khám hoặc tra cứu lịch hẹn và thanh toán của bạn.',
-      };
-      await this.saveTurn(conversation.id, message, response, userId, conversation.updatedAt);
-      this.logger.debug({ event: 'ai_chat_completed', path: intake.route.toLowerCase(), durationMs: Date.now() - startedAt });
-      return response;
+      const scopeMessage = intake.route === 'URGENT'
+        ? 'Thông tin bạn mô tả có thể cần được đánh giá khẩn cấp. Hãy liên hệ cấp cứu hoặc cơ sở y tế gần nhất; không chờ đặt lịch qua trợ lý AI.'
+        : internalReport
+          ? 'Trợ lý đặt lịch không hỗ trợ tra cứu doanh thu hoặc báo cáo tài chính nội bộ. Bạn vui lòng xem báo cáo trên trang quản trị bằng tài khoản được phân quyền. Tại đây mình có thể giúp tìm dịch vụ, bác sĩ và quản lý lịch khám.'
+          : 'Yêu cầu này nằm ngoài phạm vi của trợ lý đặt lịch. Mình có thể giúp tìm dịch vụ, bác sĩ, lịch trống, thông tin phòng khám hoặc tra cứu lịch hẹn và thanh toán của bạn.';
+      return replyAndSave(intake.route.toLowerCase(), scopeMessage, undefined, { proposal: null });
     }
+
+    const resolveIntakeBranch = (branchName: string | null, itemLabel: string) => {
+      let branchId: number | undefined;
+      let branchQuestion: string | undefined;
+      if (branchName) {
+        const query = normalizeSearch(branchName);
+        const branches = catalog.branches.filter(branch => normalizeSearch(branch.name).includes(query)
+          || normalizeSearch(branch.code) === query);
+        if (branches.length === 1) branchId = branches[0].id;
+        else branchQuestion = `Bạn muốn xem ${itemLabel} tại cơ sở nào? `
+          + catalog.branches.map(branch => branch.name).join(', ') + '.';
+      }
+      return { branchId, branchQuestion };
+    };
 
     // Discover services after one intake call. Do not run a schedule-agent loop
     // or ask for date/doctor selection before showing the available packages.
     if (intake?.action === 'FIND_PACKAGES') {
-      let branchId: number | undefined;
-      let branchQuestion: string | undefined;
-      if (intake.branchName) {
-        const query = normalizeSearch(intake.branchName);
-        const branches = catalog.branches.filter(branch => normalizeSearch(branch.name).includes(query)
-          || normalizeSearch(branch.code) === query);
-        if (branches.length === 1) branchId = branches[0].id;
-        else branchQuestion = 'Bạn muốn xem gói khám tại cơ sở nào? '
-          + catalog.branches.map(branch => branch.name).join(', ') + '.';
-      }
+      const { branchId, branchQuestion } = resolveIntakeBranch(intake.branchName, 'gói khám');
       const schedule = intake.schedule;
+      const effectiveBranchId = branchId || (schedule && catalog.branches.some(branch => branch.id === schedule.branchId) ? schedule.branchId : undefined);
       if (schedule) {
         schedule.servicePackageId = null;
         schedule.doctorId = null;
         schedule.doctorQuery = null;
         schedule.packageQuery = intake.packageQuery;
-        schedule.branchId = branchId || (catalog.branches.some(branch => branch.id === schedule.branchId) ? schedule.branchId : null);
+        schedule.branchId = effectiveBranchId ?? null;
         schedule.pending = 'SERVICE';
       }
       const time = schedule && scheduleTimeLabel(schedule);
-      const answer = branchQuestion || await this.executeTool('searchServicePackages', { query: intake.packageQuery, branchId: schedule?.branchId || branchId }, state, userId);
-      const response: AiAgentChatResponse = {
-        sessionId: conversation.id, step: 'COLLECTING_INFO', ...state, proposal: null,
-        bookingPreferences: schedule ? { date: schedule.date, period: schedule.period, startTime: schedule.startTime, branchId: schedule.branchId } : undefined,
-        message: time
-          ? `Mình ghi nhận bạn muốn khám ${time}. ` + (branchQuestion || (state.proposedPackages?.length
-            ? 'Bạn chọn “Đặt lịch” ở gói phù hợp bên dưới để tiếp tục. Chưa kiểm tra lịch trống; giờ khám cụ thể sẽ được xác định sau khi chọn dịch vụ, cơ sở và hình thức khám.'
-            : answer))
-          : answer,
-      };
-      await this.saveTurn(conversation.id, message, response, userId, conversation.updatedAt, schedule || undefined);
-      this.logger.debug({ event: 'ai_chat_completed', path: 'packages', durationMs: Date.now() - startedAt });
-      return response;
+      const answer = branchQuestion || await this.executeTool('searchServicePackages', { query: intake.packageQuery, branchId: effectiveBranchId }, state, userId, message);
+      const reply = time
+        ? `Mình ghi nhận bạn muốn khám ${time}. ` + (branchQuestion || (state.proposedPackages?.length
+          ? 'Bạn chọn “Đặt lịch” ở gói phù hợp bên dưới để tiếp tục. Chưa kiểm tra lịch trống; giờ khám cụ thể sẽ được xác định sau khi chọn dịch vụ, cơ sở và hình thức khám.'
+          : answer))
+        : answer;
+      return replyAndSave('packages', reply, schedule, {
+        proposal: null,
+        bookingPreferences: buildBookingPreferences(schedule, effectiveBranchId),
+      });
+    }
+
+    if (intake?.action === 'FIND_DOCTORS') {
+      const { branchId, branchQuestion } = resolveIntakeBranch(intake.branchName, 'bác sĩ');
+      const schedule = intake.schedule;
+      const effectiveBranchId = branchId || (schedule && catalog.branches.some(branch => branch.id === schedule.branchId) ? schedule.branchId : undefined);
+      const bookingMethodCode =
+        intake.doctorMethod ||
+        (schedule?.bookingMethodCode === 'ONLINE_CONSULTATION' ? 'ONLINE_CONSULTATION' : 'CONSULTATION');
+      if (schedule) {
+        schedule.servicePackageId = null;
+        schedule.packageQuery = null;
+        schedule.doctorId = null;
+        schedule.doctorQuery = intake.doctorQuery;
+        schedule.branchId = effectiveBranchId ?? null;
+        schedule.bookingMethodCode = bookingMethodCode;
+        schedule.pending = 'SERVICE';
+      }
+      const time = schedule && scheduleTimeLabel(schedule);
+      const answer = branchQuestion || await this.executeTool('searchDoctors', {
+        query: intake.doctorQuery,
+        specialtyName: intake.specialtyName,
+        branchId: effectiveBranchId ? String(effectiveBranchId) : null,
+        bookingMethodCode,
+      }, state, userId, message);
+      const reply = time
+        ? `Mình ghi nhận bạn muốn khám ${time}. ` + (branchQuestion || (state.doctors?.length
+          ? 'Bạn chọn “Đặt lịch” ở bác sĩ phù hợp bên dưới để tiếp tục.'
+          : answer))
+        : answer;
+      return replyAndSave('doctors', reply, schedule, {
+        proposal: null,
+        bookingPreferences: buildBookingPreferences(schedule, effectiveBranchId),
+      });
+    }
+
+    if (intake?.action === 'SHOW_APPOINTMENTS') {
+      const answer = await this.executeTool('showMyAppointments', {}, state, userId, message);
+      return replyAndSave('appointments', answer, undefined, { proposal: null });
+    }
+
+    if (intake?.action === 'CHECK_PAYMENT') {
+      const answer = await this.executeTool('getMyPaymentStatus', {
+        appointmentReference: intake.appointmentReference,
+        refresh: true,
+      }, state, userId, message);
+      return replyAndSave('payment_check', answer, undefined, { proposal: null });
+    }
+
+    if (intake?.action === 'CLINIC_INFO') {
+      const answer = await this.executeTool('getClinicInfoAndPolicies', {
+        branchName: intake.branchName,
+        topic: intake.policyTopic || 'ALL',
+      }, state, userId, message);
+      return replyAndSave('clinic_info', answer, undefined, { proposal: null });
     }
 
     if (intake?.action === 'FIND_SCHEDULE' && intake.schedule) {
@@ -208,82 +275,14 @@ export class AiAssistantService {
         state.proposedPackages = undefined;
         state.doctors = undefined;
       }
-      const response: AiAgentChatResponse = {
-        sessionId: conversation.id, step: state.proposal ? 'PROPOSED' : 'COLLECTING_INFO',
-        ...state, message: answer,
-        bookingPreferences: { date: schedule.date, period: schedule.period, startTime: schedule.startTime, branchId: schedule.branchId },
-      };
-      await this.saveTurn(conversation.id, message, response, userId, conversation.updatedAt, schedule);
-      this.logger.debug({ event: 'ai_chat_completed', path: 'schedule', modelCalls: 1, durationMs: Date.now() - startedAt });
-      return response;
+      return replyAndSave('schedule', answer, schedule, {
+        bookingPreferences: buildBookingPreferences(schedule),
+      });
     }
 
-    const instructions = [
-      'Bạn là trợ lý đặt lịch của VitaCare, trả lời ngắn gọn bằng tiếng Việt trong 2–4 câu, không lặp lại nội dung thẻ.',
-      'Khi hỏi đã thanh toán/nhận tiền/hoàn tiền chưa, phải dùng getMyPaymentStatus để tra trạng thái hiện tại, không suy ra từ lịch sử hội thoại. Không biết mã lịch thì truyền null và yêu cầu chọn lịch trong danh sách. Không hỏi số tài khoản, mã giao dịch ngân hàng hay ảnh chuyển khoản. Chỉ nêu kết quả đúng label từ tool. GATEWAY_UNAVAILABLE nghĩa là chưa đồng bộ được PayOS, chỉ có trạng thái database; không khẳng định ngân hàng chưa nhận tiền. AWAITING_RECONCILIATION không phải thất bại. REFUND_REQUIRED chưa phải đã hoàn tiền. scope BOOKING_ORDER là tổng hóa đơn nhóm, không phải phí riêng một người.',
-      'Khi người dùng muốn xem lịch đã đặt, hủy hoặc đổi lịch, dùng showMyAppointments để hiển thị các thẻ lịch hẹn ngay trong chat. Người dùng chọn đúng lịch và bấm xác nhận trên giao diện. Không tự nhận đã hủy/đổi lịch từ tin nhắn. Đổi lịch giữ nguyên bác sĩ, cơ sở, dịch vụ và hình thức khám, tối đa 2 lần; backend kiểm tra điều kiện thời gian. Hủy lịch đã thanh toán chỉ ghi nhận yêu cầu hoàn tiền, không hứa đã hoàn tiền hay mức hoàn tiền.',
-      'Chỉ hỗ trợ tìm kiếm dịch vụ, bác sĩ, thông tin phòng khám, lịch trống, đặt/hủy/đổi lịch và thanh toán/hoàn tiền thông qua tools. Không khai thác triệu chứng, suy luận bệnh, chọn hoặc tư vấn chuyên khoa dựa trên triệu chứng, chỉ định xét nghiệm, kê thuốc hoặc hướng dẫn điều trị. Khi gặp yêu cầu ngoài phạm vi, nêu ngắn gọn phạm vi hỗ trợ, không hỏi thêm triệu chứng và không tự tìm dịch vụ thay cho tư vấn.',
-      'Không có công cụ tra cứu doanh thu, lợi nhuận hoặc báo cáo tài chính nội bộ. Khi người dùng hỏi các dữ liệu này, nói rõ trợ lý đặt lịch không hỗ trợ và hướng tới trang quản trị bằng tài khoản được phân quyền; không suy đoán số liệu, không trả lời bằng thông báo về tư vấn triệu chứng.',
-      'Nếu có dấu hiệu nguy hiểm, khuyến nghị liên hệ cấp cứu và dừng đề xuất đặt lịch.',
-      'Thông tin tên cơ sở, bác sĩ, giá và lịch phải lấy từ tools. Không tự tạo ID hoặc khẳng định đã giữ chỗ.',
-      'Quy định thời gian đặt lịch hiện tại: ' + this.flow.getBookingDateRange().notice,
-      'Bạn tra cứu và đề xuất; người dùng chọn hồ sơ, kiểm tra hình thức khám và chi phí, rồi bấm nút xác nhận trong chat để hệ thống giữ chỗ và tạo mã VietQR PayOS. Không nhận xác nhận đặt lịch bằng tin nhắn, không tự khẳng định đã tạo lịch hay thanh toán. Không tự bịa chính sách hoàn tiền, bảo hiểm hoặc khuyến mãi.',
-      'Danh mục cơ sở, chuyên khoa và hình thức khám: ' + JSON.stringify(this.compactCatalog(catalog)),
-      'Khi người dùng hỏi địa chỉ, hotline, email, giờ mở cửa cơ sở hoặc chính sách hủy/đổi lịch, hoàn tiền, bảo hiểm, quy định đặt lịch/thanh toán, phải gọi tool getClinicInfoAndPolicies.',
-      'Lượt này người dùng chưa yêu cầu tìm lịch. Chỉ trả lời yêu cầu hiện tại hoặc liệt kê gói/bác sĩ; không tìm lịch, không tự chọn dịch vụ, ngày, giờ hoặc cơ sở.',
-
-      'Chỉ hỏi thông tin nghiệp vụ còn thiếu để tra cứu hoặc đặt lịch. Không tiếp tục câu hỏi bệnh hoặc lời tư vấn đã có trong lịch sử trò chuyện. Người dùng đặt bác sĩ tư vấn trực tuyến là yêu cầu đặt lịch, không phải yêu cầu AI tự tư vấn.',
-      'Chỉ lọc dịch vụ/bác sĩ theo tên, chuyên khoa, cơ sở và điều kiện do người dùng nêu rõ. Không suy ra chuyên khoa từ triệu chứng. Không có kết quả khớp thì nói rõ, không lấy gói không liên quan thay thế.',
-      'Dùng searchServicePackages với từ khóa ngắn, không gửi toàn bộ câu hỏi. Gói khám sức khỏe dùng trang đặt lịch thông thường.',
-      'Giá và lịch trong đề xuất chỉ để tham khảo; thẻ xác nhận trong chat sẽ kiểm tra lại và tính tổng tiền. Tra cứu không cần đăng nhập; khi đặt lịch người dùng cần đăng nhập và chọn hồ sơ trên giao diện.',
-      'Người dùng chọn hồ sơ trên giao diện; không hỏi CCCD, số điện thoại hay bệnh án trong chat.',
-      'Hôm nay: ' + new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' (Asia/Ho_Chi_Minh).',
-      'Đề xuất trước đó chỉ để tham khảo, không bảo đảm còn chỗ: ' + JSON.stringify(previousProposal),
-      'Các gói và bác sĩ đã hiển thị ở lượt trước, chỉ dùng khi khách chọn rõ: '
-      + JSON.stringify({ packages: this.compactPackages(last?.proposedPackages), doctors: this.compactDoctors(last?.doctors) }),
-    ].join('\n');
-
-    let answer = '';
-    for (let turn = 0; turn < 4; turn++) {
-      const turnStartedAt = Date.now();
-      const result = await this.respond({
-        instructions,
-        input, tools: AI_TOOLS,
-        max_output_tokens: this.chatMaxOutputTokens,
-        parallel_tool_calls: false,
-        ...(turn === 3
-          ? { tool_choice: 'none' as const }
-          : {}),
-      }, signal, this.model, onTextDelta);
-
-      input.push(...result.output.filter(item => item.type === 'function_call' || item.type === 'message' || item.type === 'reasoning'));
-      const calls = result.output.filter(item => item.type === 'function_call');
-      this.logger.debug({ event: 'ai_chat_turn', turn, durationMs: Date.now() - turnStartedAt, toolCalls: calls.map(c => c.name) });
-
-      if (!calls.length) { answer = result.output_text; break; } // dừng khi không còn tool call
-
-
-      // parallel_tool_calls=false; every successful handler returns its final text.
-      const call = calls[0];
-      try {
-        answer = await this.executeTool(call.name, JSON.parse(call.arguments), state, userId, message);
-        break;
-      } catch (error) {
-        const details = error instanceof HttpException ? error.getResponse() : null;
-        const output = { error: error instanceof HttpException ? error.message : 'Không thể tra cứu. Hãy hỏi lại thông tin cần thiết.', ...(details && typeof details === 'object' ? { details } : {}) };
-        input.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(output) });
-      }
-    }
-    const response: AiAgentChatResponse = {
-      sessionId: conversation.id, message: answer || 'Bạn có thể tìm gói khám, bác sĩ, lịch trống hoặc xem các lịch đã đặt tại VitaCare.',
-      step: 'COLLECTING_INFO',
-      ...state,
-    };
-    const saveStartedAt = Date.now();
-    await this.saveTurn(conversation.id, message, response, userId, conversation.updatedAt, previousSchedule || undefined);
-    this.logger.debug({ event: 'ai_turn_saved', durationMs: Date.now() - saveStartedAt });
-    this.logger.debug({ event: 'ai_chat_completed', path: 'information', durationMs: Date.now() - startedAt });
-    return response;
+    const reply = intake.message || 'Mình có thể giúp bạn tìm gói khám, bác sĩ, lịch trống, xem/hủy/đổi lịch hoặc kiểm tra thanh toán tại VitaCare.';
+    onTextDelta?.(reply);
+    return replyAndSave('other', reply, previousSchedule, { proposal: null });
   }
 
   private async findSchedule(schedule: ScheduleState, previous: { servicePackageId?: number | null; doctorId?: string | null } | null, catalog: ClinicCatalog, state: State, userId?: string): Promise<string> {
@@ -294,7 +293,7 @@ export class AiAssistantService {
       const time = scheduleTimeLabel(schedule);
       return time ? `Thời gian bạn yêu cầu: ${time}. ${message}` : message;
     };
-    // Model output may only reference IDs already supplied by the backend.
+
     if (schedule.branchId && !catalog.branches.some(branch => branch.id === schedule.branchId)) {
       schedule.branchId = null;
     }
@@ -312,7 +311,9 @@ export class AiAssistantService {
     if (!schedule.servicePackageId && !schedule.doctorId) {
       if (schedule.packageQuery) {
         await this.executeTool('searchServicePackages', {
-          query: schedule.packageQuery, branchId: schedule.branchId,
+          query: schedule.packageQuery,
+          branchId: schedule.branchId,
+          bookingMethodCode: schedule.bookingMethodCode,
         }, state, userId);
         const query = normalizeSearch(schedule.packageQuery);
         const exact = state.proposedPackages?.filter(pkg => normalizeSearch(pkg.name) === query
@@ -374,7 +375,7 @@ export class AiAssistantService {
   private async respond(
     params: Omit<ResponseCreateParamsNonStreaming, 'model' | 'store'>,
     signal: AbortSignal,
-    model = this.model,
+    model = this.intakeModel,
     onTextDelta?: ChatProgress,
   ) {
     const startedAt = Date.now();
@@ -436,19 +437,6 @@ export class AiAssistantService {
     }
     if (!completedResponse) throw new ServiceUnavailableException('Phản hồi AI chưa hoàn tất. Vui lòng thử lại.');
     return completedResponse;
-  }
-
-  private canSkipIntake(message: string): boolean {
-    return /^(xin chào|chào|hello|hi|alo|cảm ơn|cam on|ok|được rồi|duoc roi)[!.?\s]*$/iu.test(message)
-      || /\b(xem|kiểm tra|kiem tra|tra cứu|tra cuu)\b.*\b(lịch đã đặt|lịch hẹn|thanh toán|hoàn tiền)\b/iu.test(message);
-  }
-
-  private compactCatalog(catalog: ClinicCatalog): ClinicCatalog {
-    return {
-      branches: catalog.branches.slice(0, 20),
-      specialties: catalog.specialties.slice(0, 30),
-      bookingMethods: catalog.bookingMethods.slice(0, 10),
-    };
   }
 
   private compactIntakeCatalog(catalog: ClinicCatalog) {
@@ -555,8 +543,18 @@ export class AiAssistantService {
             text.includes(` ${specialty.name.normalize('NFC').toLowerCase().trim()} `));
           if (matches.length === 1) specialtyId = String(matches[0].id);
         }
+        const rawContext = `${requestText || ''} ${query}`.normalize('NFC').toLowerCase();
+        const explicitMethod = value('bookingMethodCode');
+        const bookingMethodCode =
+          explicitMethod === 'AFTER_HOURS' || explicitMethod === 'SPECIALTY_EXAM' || explicitMethod === 'HEALTH_PACKAGE'
+            ? explicitMethod
+            : rawContext.includes('ngoài giờ')
+              ? 'AFTER_HOURS'
+              : rawContext.includes('trong giờ')
+                ? 'SPECIALTY_EXAM'
+                : undefined;
         const data = await this.packages.getPackages({
-          search: query, branchId: value('branchId') ? Number(value('branchId')) : undefined, specialtyId, limit: 6, searchMode: 'lexical',
+          search: query, branchId: value('branchId') ? Number(value('branchId')) : undefined, specialtyId, bookingMethodCode, limit: 6, searchMode: 'lexical',
         });
         state.proposedPackages = data.data.map(pkg => {
           const branchIds = new Set(pkg.bookingMethods?.map(method => method.branchId) || []);
@@ -700,8 +698,6 @@ export class AiAssistantService {
     return sections.join('\n\n') || 'Hiện chưa có thông tin phù hợp. Bạn có thể liên hệ trực tiếp cơ sở VitaCare để được hỗ trợ.';
   }
 
-  // Called only after parseIntake validates the shape and findSchedule resolves
-  // trusted IDs, method compatibility and the user's date choice.
   private async searchAvailableSlots(schedule: ScheduleState, state: State) {
     state.proposal = null;
     const dto = {

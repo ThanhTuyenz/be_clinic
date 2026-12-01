@@ -11,8 +11,9 @@ export const AI_TOOLS = [
     appointmentReference: text, refresh: { type: 'boolean' },
   }),
   tool('showMyAppointments', 'Hiển thị các thẻ lịch hẹn ngay trong chat để người dùng xem, hủy hoặc đổi lịch. Yêu cầu đăng nhập và bấm xác nhận trên giao diện; tool này không thay đổi lịch.', {}),
-  tool('searchServicePackages', 'Tìm gói khám/dịch vụ và giá thực tế theo tên hoặc từ khóa người dùng yêu cầu tìm. Không dùng để suy luận bệnh hay chọn chuyên khoa từ triệu chứng.', {
+  tool('searchServicePackages', 'Tìm gói khám/dịch vụ và giá thực tế theo tên hoặc từ khóa người dùng yêu cầu tìm. Không dùng để suy luận bệnh hay chọn chuyên khoa từ triệu chứng. Nếu người dùng nêu rõ "ngoài giờ" thì truyền bookingMethodCode="AFTER_HOURS", "trong giờ" thì "SPECIALTY_EXAM", "gói khám sức khỏe" thì "HEALTH_PACKAGE"; không nêu thì null.', {
     query: { type: 'string' }, branchId: text, specialtyId: text,
+    bookingMethodCode: { type: ['string', 'null'], enum: ['SPECIALTY_EXAM', 'AFTER_HOURS', 'HEALTH_PACKAGE', null] },
   }),
   tool('searchDoctors', 'Tìm bác sĩ theo tên, chuyên khoa, cơ sở và hình thức khám do người dùng nêu rõ. query chỉ chứa tên bác sĩ, không chứa chuyên khoa hoặc toàn bộ câu hỏi. Khi người dùng nêu chuyên khoa, bắt buộc điền specialtyId từ danh mục hoặc specialtyName đúng tên người dùng nêu; không bỏ cả hai thành null. Không tự chọn chuyên khoa theo triệu chứng. Bao gồm tìm bác sĩ tư vấn trực tuyến.', {
     query: text, branchId: text, specialtyId: text, specialtyName: text,
