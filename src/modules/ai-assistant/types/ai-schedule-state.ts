@@ -1,4 +1,4 @@
-import { CLINIC_SESSION_WINDOWS } from '../../common/constants/clinic-sessions.js';
+import { CLINIC_SESSION_WINDOWS } from '../../../common/constants/clinic-sessions.js';
 
 export const SCHEDULE_METHODS = ['CONSULTATION', 'ONLINE_CONSULTATION', 'SPECIALTY_EXAM', 'AFTER_HOURS'] as const;
 

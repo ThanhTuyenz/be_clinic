@@ -1,6 +1,6 @@
 import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
-import type { AiPaymentStatusResult } from '../ai-payment-status.service.js';
+import type { AiPaymentStatusResult } from '../ai-tools.service.js';
 
 export class AiChatMessageDto {
   @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
