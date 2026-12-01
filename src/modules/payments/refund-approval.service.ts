@@ -24,7 +24,8 @@ export class RefundApprovalService {
       if (appointmentBranchId(appointment) !== actor.branchId) throw new ForbiddenException('Chỉ được duyệt hoàn tiền tại chi nhánh phụ trách');
       if (appointment.status !== 'CANCELLED') throw new BadRequestException('Chỉ duyệt hoàn tiền cho lịch đã hủy');
       const invoice = await tx.invoice.findFirst({
-        where: { issuedBranchId: actor.branchId, bookingOrderId: appointment.bookingOrderId }, select: { id: true },
+        where: { issuedBranchId: actor.branchId, bookingOrderId: appointment.bookingOrderId },
+        select: { id: true },
       });
       if (!invoice) throw new NotFoundException('Không tìm thấy hóa đơn của lịch hẹn');
       await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${invoice.id}::uuid FOR UPDATE`;
@@ -80,7 +81,8 @@ export class RefundApprovalService {
       if (appointmentBranchId(appointment) !== actor.branchId) throw new ForbiddenException('Chỉ được xác nhận hoàn tiền tại chi nhánh phụ trách');
       if (appointment.status !== 'CANCELLED') throw new BadRequestException('Chỉ xác nhận hoàn tiền cho lịch đã hủy');
       const invoice = await tx.invoice.findFirst({
-        where: { issuedBranchId: actor.branchId, bookingOrderId: appointment.bookingOrderId }, select: { id: true },
+        where: { issuedBranchId: actor.branchId, bookingOrderId: appointment.bookingOrderId },
+        select: { id: true },
       });
       if (!invoice) throw new NotFoundException('Không tìm thấy hóa đơn của lịch hẹn');
       await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${invoice.id}::uuid FOR UPDATE`;
@@ -121,8 +123,13 @@ export class RefundApprovalService {
           rawPayload: { ...raw, appointmentRefunds: updatedRefunds } as Prisma.InputJsonValue,
         },
       });
+      // REFUNDED means all recorded refunds have been transferred under the policy,
+      // including policies that retain a cancellation fee.
       if (allResolved) {
-        await tx.invoice.update({ where: { id: invoice.id }, data: { status: 'REFUNDED' } });
+        await tx.invoice.update({
+          where: { id: invoice.id },
+          data: { status: 'REFUNDED' },
+        });
       }
       await tx.outboxEvent.create({ data: {
         aggregateType: 'PaymentTransaction', aggregateId: payment.id, eventType: 'payment.refund.completed',

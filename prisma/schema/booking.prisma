@@ -8,7 +8,6 @@ model BookingOrder {
   accountId       String             @map("account_id") @db.Uuid
   orderCode       String             @unique @map("order_code") @db.VarChar(30)
   groupType       String             @default("SINGLE") @map("group_type") @db.VarChar(20) // SINGLE | FAMILY
-  status          BookingOrderStatus @default(UNPAID)
   totalAmount     Decimal            @map("total_amount") @db.Decimal(12, 2)
   note            String?            @db.Text
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -18,8 +17,7 @@ model BookingOrder {
   invoice         Invoice?
   voucherUsage    VoucherUsage?
 
-  @@index([accountId, status])
-  @@index([status, createdAt])
+  @@index([accountId, createdAt])
   @@map("booking_orders")
 }
 

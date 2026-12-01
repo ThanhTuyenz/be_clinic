@@ -67,14 +67,14 @@ export class PaymentSettlementService {
       };
     }
 
-    if (payment.invoice.status === 'PAID') {
+    if (['PAID', 'REFUNDED'].includes(payment.invoice.status)) {
       const appointments = payment.invoice.bookingOrder.appointments;
       return this.markRefundRequired(tx, payment.id, payment.invoiceId, appointments, provider, dto, payment.invoice.bookingOrderId, true);
     }
 
     // Xử lý đơn tổng BookingOrder (Batch Payment)
     const bookingOrder = payment.invoice.bookingOrder;
-    if (!['UNPAID', 'PENDING_PAYMENT'].includes(bookingOrder.status) || !bookingOrder.appointments.length || bookingOrder.appointments.some(appt => appt.status !== 'HOLD')) {
+    if (payment.invoice.status !== 'UNPAID' || !bookingOrder.appointments.length || bookingOrder.appointments.some(appt => appt.status !== 'HOLD')) {
       return this.markRefundRequired(tx, payment.id, payment.invoiceId, bookingOrder.appointments, provider, dto, bookingOrder.id);
     }
     return this.confirmPaidBatch(tx, payment.id, payment.invoiceId, bookingOrder.id, bookingOrder.appointments, provider, dto, snapshots);
@@ -96,7 +96,6 @@ export class PaymentSettlementService {
     }
     if (!alreadyPaid) {
       await tx.invoice.update({ where: { id: invoiceId }, data: { status: 'CANCELLED' } });
-      await tx.bookingOrder.update({ where: { id: bookingOrderId }, data: { status: 'CANCELLED' } });
       await releaseVoucherUsage(tx, { bookingOrderId });
     }
     await tx.paymentTransaction.update({ where: { id: paymentId }, data: {
@@ -124,7 +123,6 @@ export class PaymentSettlementService {
       data: { provider, providerTransactionId: dto.providerTransactionId, status: 'SUCCESS', paidAt: new Date(), rawPayload: dto.payload as Prisma.InputJsonValue },
     });
     await tx.invoice.update({ where: { id: invoiceId }, data: { status: 'PAID', paidAt: new Date() } });
-    await tx.bookingOrder.update({ where: { id: bookingOrderId }, data: { status: 'PAID' } });
 
     const confirmedAppointments: { appointmentId: string; bookingCode: string | null; queueNumber: number | null }[] = [];
     let singleConfirmation: { bookingCode: string | null; queueNumber: number | null; qrToken: string } | undefined;

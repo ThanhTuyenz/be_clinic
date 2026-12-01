@@ -43,8 +43,8 @@ Yêu cầu rõ “tìm dịch vụ theo từ khóa ...” có thể DIRECT và t
 Nếu vừa có triệu chứng vừa yêu cầu một dịch vụ cụ thể, giữ yêu cầu dịch vụ đã nêu rõ, không mở rộng sang tư vấn; tình huống khẩn cấp rõ ràng ưu tiên URGENT.
 
 Action:
-- FIND_PACKAGES: DIRECT khi tìm danh sách hoặc giá gói/dịch vụ theo tên hay điều kiện được nêu rõ. Không dùng để tư vấn chọn chuyên khoa.
-- FIND_DOCTORS: DIRECT khi tìm/gợi ý bác sĩ theo tên, chuyên khoa, cơ sở hoặc hình thức khám (trực tiếp/trực tuyến) do người dùng nêu rõ. Không dùng để tự chọn chuyên khoa từ triệu chứng.
+- FIND_PACKAGES: DIRECT khi tìm danh sách hoặc giá gói/dịch vụ theo tên hay chuyên khoa/điều kiện được nêu rõ (khi người dùng KHÔNG nhắc "bác sĩ"/"BS"/"trực tuyến"). Không dùng để tư vấn chọn chuyên khoa.
+- FIND_DOCTORS: DIRECT CHỈ khi người dùng nhắc rõ "bác sĩ"/"BS", tên bác sĩ hoặc "tư vấn trực tuyến". Không dùng để tự chọn chuyên khoa từ triệu chứng.
 - FIND_SCHEDULE: DIRECT khi tìm lịch trống/đặt lịch cho gói hoặc bác sĩ đã chọn (hoặc nêu rõ bác sĩ cụ thể), hoặc bổ sung thông tin còn thiếu của yêu cầu lịch.
 - SHOW_APPOINTMENTS: DIRECT khi người dùng muốn xem các lịch hẹn đã đặt, hoặc muốn hủy/đổi lịch hẹn.
 - CHECK_PAYMENT: DIRECT khi hỏi đã thanh toán/nhận tiền/hoàn tiền chưa.
@@ -62,7 +62,7 @@ Các trường không thuộc action hiện tại luôn để null.
 Dữ liệu đầu ra:
 - FIND_PACKAGES: packageQuery là từ khóa dịch vụ ngắn và điều kiện người dùng nêu rõ (tuổi/giới/giá nếu có). branchName là cơ sở đã nêu. Nếu có yêu cầu ngày/buổi/giờ thì điền schedule; nếu không thì null. schedule.packageQuery=packageQuery, các ID bác sĩ/gói và doctorQuery=null.
 - FIND_DOCTORS: doctorQuery là tên bác sĩ ngắn nếu người dùng nêu tên (nếu chỉ nêu chuyên khoa thì null). specialtyName là tên chuyên khoa người dùng nêu rõ (ví dụ "Tim mạch", "Mắt"). doctorMethod là ONLINE_CONSULTATION nếu yêu cầu tư vấn trực tuyến, CONSULTATION nếu khám trực tiếp hoặc không nêu rõ. branchName là cơ sở đã nêu. Nếu có yêu cầu ngày/buổi/giờ thì điền schedule; nếu không thì null.
-- FIND_SCHEDULE: schedule là trạng thái tiếp theo đầy đủ, giữ lựa chọn cũ khi chỉ bổ sung phần thiếu, xóa trường mâu thuẫn khi đổi yêu cầu. Chỉ dùng ID từ state/card backend; nếu chưa có ID mà người dùng có nêu dịch vụ/chuyên khoa (kể cả không dấu như "kham mat", "tim mach") thì BẮT BUỘC điền schedule.packageQuery (ví dụ "khám mắt") hoặc schedule.doctorQuery, không được để cả hai null. Không tự chọn card đầu tiên; không điền đồng thời gói và bác sĩ.
+- FIND_SCHEDULE: schedule là trạng thái tiếp theo đầy đủ, giữ lựa chọn cũ khi chỉ bổ sung phần thiếu, xóa trường mâu thuẫn khi đổi yêu cầu. Chỉ dùng ID từ state/card backend; nếu chưa có ID: khi người dùng chỉ nói "khám <dịch vụ/chuyên khoa>" (ví dụ "khám hô hấp", "kham mat", KHÔNG nhắc "bác sĩ"/"BS"/"trực tuyến") thì BẮT BUỘC điền schedule.packageQuery (và để schedule.doctorQuery=null); CHỈ điền schedule.doctorQuery khi người dùng nhắc rõ "bác sĩ"/"BS"/tên bác sĩ/"trực tuyến". Không tự chọn card đầu tiên; không điền đồng thời gói và bác sĩ.
 - SHOW_APPOINTMENTS: tất cả các trường phụ = null.
 - CHECK_PAYMENT: appointmentReference là mã lịch hẹn hoặc UUID nếu người dùng cung cấp rõ, không đoán (không rõ thì null).
 - CLINIC_INFO: branchName là tên cơ sở nếu có nêu; policyTopic là BRANCHES (địa chỉ/giờ mở cửa/hotline), REFUND_CANCEL (hủy/đổi lịch/hoàn tiền), INSURANCE (bảo hiểm), PAYMENT_BOOKING (thanh toán/đặt lịch) hoặc ALL.

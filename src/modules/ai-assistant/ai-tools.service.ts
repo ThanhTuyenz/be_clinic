@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { isUUID } from 'class-validator';
 import { randomUUID } from 'node:crypto';
@@ -53,7 +53,7 @@ const PAYMENT_LABELS = {
   FAILED: 'Thanh toán chưa thành công',
   MANUAL_REVIEW: 'Giao dịch đang chờ kiểm tra',
   REFUND_REQUIRED: 'Yêu cầu hoàn tiền đang chờ xử lý',
-  REFUNDED: 'Đã hoàn tiền',
+  REFUNDED: 'Đã hoàn tiền theo chính sách',
   NOT_REFUNDABLE: 'Lịch đã hủy, không hoàn tiền theo chính sách',
   AWAITING_RECONCILIATION: 'Đã hết thời gian giữ chỗ, hệ thống đang đối soát thanh toán',
 } as const;
@@ -151,8 +151,7 @@ export class AiToolsService {
   }
 
   private async resolvePaymentStatus(userId: string, reference: string, refresh = true): Promise<AiPaymentStatusResult> {
-    if (!userId) throw new UnauthorizedException('Vui lòng đăng nhập để kiểm tra thanh toán.');
-    const value = reference?.trim();
+    const value = reference.trim();
     if (!value || value.length > 100) throw new BadRequestException('Vui lòng chọn lịch hẹn hoặc cung cấp mã lịch hẹn hợp lệ.');
     const where: Prisma.AppointmentWhereInput = {
       ...(isUUID(value) ? { id: value } : { bookingCode: { equals: value, mode: 'insensitive' } }),
@@ -171,37 +170,26 @@ export class AiToolsService {
         const sync = await this.payments.syncPayosPaymentStatus(pending.id, userId);
         freshness = sync?.success ? 'GATEWAY_SYNCED' : 'GATEWAY_UNAVAILABLE';
       } catch { freshness = 'GATEWAY_UNAVAILABLE'; }
-      row = await read();
-      if (!row) throw new NotFoundException('Không tìm thấy lịch hẹn thuộc tài khoản của bạn.');
-      invoice = row.bookingOrder.invoice;
+      if (freshness === 'GATEWAY_SYNCED') {
+        row = await read();
+        if (!row) throw new NotFoundException('Không tìm thấy lịch hẹn thuộc tài khoản của bạn.');
+        invoice = row.bookingOrder.invoice;
+      }
     }
     const payments = invoice?.payments ?? [];
-    const notRefundable = payments.some(payment => {
-      const payload = payment.rawPayload as Record<string, unknown> | null;
-      const requests = payload?.appointmentRefunds as Record<string, { approvalStatus?: string }> | undefined;
-      return requests?.[row.id]?.approvalStatus === 'NOT_ELIGIBLE';
-    });
+    const getRefundRequests = (rawPayload: unknown) => {
+      const payload = rawPayload as Record<string, unknown> | null;
+      return payload?.appointmentRefunds as Record<string, { approvalStatus?: string }> | undefined;
+    };
+    const notRefundable = payments.some(payment => getRefundRequests(payment.rawPayload)?.[row.id]?.approvalStatus === 'NOT_ELIGIBLE');
     const refund = payments.find(payment => {
       if (!['REFUND_REQUIRED', 'REFUNDED'].includes(payment.status)) return false;
       if (!row.bookingOrderId) return true;
-      const payload = payment.rawPayload as Record<string, unknown> | null;
-      const requests = payload?.appointmentRefunds;
+      const requests = getRefundRequests(payment.rawPayload);
       // One member requesting a refund must not label the whole family's appointments as refunded.
       return !requests || (typeof requests === 'object' && Object.hasOwn(requests, row.id));
     });
-    let status: AiPaymentStatusResult['status'];
-    if (notRefundable) status = 'NOT_REFUNDABLE';
-    else if (refund) status = refund.status as 'REFUND_REQUIRED' | 'REFUNDED';
-    else if (invoice?.status === 'REFUNDED') status = 'REFUNDED';
-    else if (invoice?.status === 'PAID') status = 'PAID';
-    else if (payments.some(payment => ['SUCCESS', 'LATE_SUCCESS', 'MANUAL_REVIEW'].includes(payment.status))) status = 'MANUAL_REVIEW';
-    else if (row.status === 'CANCELLED') status = row.statusHistories[0]?.reason === 'PAYMENT_HOLD_TIMEOUT' ? 'EXPIRED' : 'CANCELLED';
-    else if (invoice?.status === 'CANCELLED') status = 'CANCELLED';
-    else if (row.status === 'HOLD' && row.holdExpiresAt && row.holdExpiresAt.getTime() <= Date.now()) status = 'AWAITING_RECONCILIATION';
-    else if (payments.some(payment => payment.status === 'PENDING')) status = 'PENDING';
-    else if (payments[0]?.status === 'FAILED') status = 'FAILED';
-    else if (payments[0]?.status === 'EXPIRED') status = 'EXPIRED';
-    else status = 'UNPAID';
+    const status = this.derivePaymentStatus(row, invoice?.status, payments, notRefundable, refund?.status);
     const payment = refund ?? payments.find(item => ['SUCCESS', 'REFUND_REQUIRED', 'REFUNDED', 'PENDING'].includes(item.status));
     return {
       appointmentId: row.id, bookingCode: row.bookingCode, appointmentStatus: row.status,
@@ -209,6 +197,27 @@ export class AiToolsService {
       paymentAmount: payment ? Number(payment.amount) : null, scope: row.bookingOrderId ? 'BOOKING_ORDER' : 'APPOINTMENT',
       checkedAt: new Date().toISOString(), freshness,
     };
+  }
+
+  private derivePaymentStatus(
+    row: { status: string; holdExpiresAt: Date | null; statusHistories: Array<{ reason: string | null }> },
+    invoiceStatus: string | undefined,
+    payments: Array<{ status: string }>,
+    notRefundable: boolean,
+    refundStatus?: string,
+  ): AiPaymentStatusResult['status'] {
+    if (notRefundable) return 'NOT_REFUNDABLE';
+    if (refundStatus) return refundStatus as 'REFUND_REQUIRED' | 'REFUNDED';
+    if (invoiceStatus === 'REFUNDED') return 'REFUNDED';
+    if (invoiceStatus === 'PAID') return 'PAID';
+    if (payments.some(payment => ['SUCCESS', 'LATE_SUCCESS', 'MANUAL_REVIEW'].includes(payment.status))) return 'MANUAL_REVIEW';
+    if (row.status === 'CANCELLED') return row.statusHistories[0]?.reason === 'PAYMENT_HOLD_TIMEOUT' ? 'EXPIRED' : 'CANCELLED';
+    if (invoiceStatus === 'CANCELLED') return 'CANCELLED';
+    if (row.status === 'HOLD' && row.holdExpiresAt && row.holdExpiresAt.getTime() <= Date.now()) return 'AWAITING_RECONCILIATION';
+    if (payments.some(payment => payment.status === 'PENDING')) return 'PENDING';
+    if (payments[0]?.status === 'FAILED') return 'FAILED';
+    if (payments[0]?.status === 'EXPIRED') return 'EXPIRED';
+    return 'UNPAID';
   }
 
   async searchServicePackages(
@@ -222,8 +231,7 @@ export class AiToolsService {
       const query = params.query.trim().slice(0, 200);
       if (!query) throw new BadRequestException('Thiếu từ khóa tìm dịch vụ.');
       const catalog = await this.getClinicCatalog();
-      // Match full catalog labels, preserving accents: "mất ngủ" is not "mắt".
-      // The shared parser has already removed exclusions and budget/age modifiers.
+
       const text = ` ${parseSearchIntent(query).text.normalize('NFC').toLowerCase()} `;
       const exactMatches = catalog.specialties.filter(specialty =>
         text.includes(` ${specialty.name.normalize('NFC').toLowerCase().trim()} `));

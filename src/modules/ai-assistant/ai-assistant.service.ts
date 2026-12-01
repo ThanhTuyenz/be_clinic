@@ -255,6 +255,12 @@ export class AiAssistantService {
 
     if (intake?.action === 'FIND_SCHEDULE' && intake.schedule) {
       const schedule = intake.schedule;
+      // Nếu người dùng chỉ nói "khám <chuyên khoa>" (không nhắc bác sĩ/BS/trực tuyến) và trước đó chưa chọn luồng bác sĩ, ưu tiên tìm theo gói khám.
+      const mentionsDoctor = /\b(bac si|bs|truc tuyen|online)\b/i.test(normalizeSearch(message));
+      if (!schedule.doctorId && !schedule.servicePackageId && schedule.doctorQuery && !mentionsDoctor && !previousSchedule?.doctorId && !previousSchedule?.doctorQuery) {
+        schedule.packageQuery = schedule.doctorQuery;
+        schedule.doctorQuery = null;
+      }
       state.proposedPackages = schedule.doctorId || schedule.doctorQuery ? undefined : last?.proposedPackages;
       state.doctors = schedule.servicePackageId || schedule.packageQuery ? undefined : last?.doctors;
       const answer = await this.findSchedule(schedule, previousSchedule || last?.proposal || null, catalog, state);

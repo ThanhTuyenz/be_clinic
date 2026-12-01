@@ -87,7 +87,7 @@ export class CounterPaymentsService {
       if (role !== 'CHAIN_MANAGER' && user.branchId !== invoice.issuedBranchId) throw new ForbiddenException('Chỉ được thu tiền tại chi nhánh phụ trách')
       if (!invoice.bookingOrder.appointments.length || invoice.bookingOrder.appointments.some(appointment => !['HOLD', 'CONFIRMED'].includes(appointment.status))) throw new BadRequestException('Đơn có lịch khám không ở trạng thái có thể thanh toán')
       if (invoice.status === 'PAID' || invoice.payments.length) throw new BadRequestException('Đơn đặt lịch đã được thanh toán')
-      if (!['UNPAID', 'PENDING_PAYMENT'].includes(invoice.bookingOrder.status)) throw new BadRequestException('Đơn đặt lịch không ở trạng thái chờ thanh toán')
+      if (invoice.status !== 'UNPAID') throw new BadRequestException('Đơn đặt lịch không ở trạng thái chờ thanh toán')
       const amount = Number(input.amount ?? invoice.totalAmount)
       if (!Number.isFinite(amount) || amount <= 0 || amount !== Number(invoice.totalAmount)) throw new BadRequestException('Số tiền thu phải bằng tổng tiền hóa đơn của đơn đặt lịch')
       const claimed = await tx.invoice.updateMany({
@@ -95,7 +95,6 @@ export class CounterPaymentsService {
         data: { status: 'PAID', paidAt: now },
       })
       if (claimed.count !== 1) throw new ConflictException('Hóa đơn vừa được thanh toán hoặc hủy, vui lòng tải lại')
-      await tx.bookingOrder.update({ where: { id: invoice.bookingOrderId }, data: { status: 'PAID' } })
       for (const appointment of invoice.bookingOrder.appointments) {
         if (appointment.status !== 'HOLD') continue
         const queueNumber = appointment.receptionSlotId ? null : appointment.queueNumber ?? await computeQueueNumber(tx, appointment.id, appointment.scheduleSlotId)
