@@ -18,6 +18,7 @@ export interface SemanticSearchResult {
     id: number;
     code: string;
     name: string;
+    imageUrl: string | null;
     price: number;
     durationMin: number;
     specialtyName: string;
@@ -141,6 +142,7 @@ export class SearchService {
           id: r.package.id,
           code: r.package.code,
           name: r.package.name,
+          imageUrl: r.package.imageUrl ?? null,
           price: r.package.price,
           durationMin: r.package.durationMin,
           specialtyName: r.package.specialtyName,
@@ -219,7 +221,7 @@ export class SearchService {
    * Lấy danh sách gói khám ứng viên (Được đệm Cache Redis 5 phút để tránh quét DB liên tục)
    */
   private async getCachedCandidatePackages(branchId?: number): Promise<PackageForRetrieval[]> {
-    const cacheKey = `search:cache:candidates:v2:${branchId || 'all'}`;
+    const cacheKey = `search:cache:candidates:v3:${branchId || 'all'}`;
 
     if (this.redis.isEnabled()) {
       try {
@@ -236,7 +238,7 @@ export class SearchService {
         ...await packageDeploymentWhere(this.prisma, branchId, undefined),
       },
       select: {
-        id: true, code: true, name: true, price: true, durationMin: true, description: true,
+        id: true, code: true, name: true, imageUrl: true, price: true, durationMin: true, description: true,
         symptoms: true, specialtyId: true, targetGender: true, minAge: true, maxAge: true, isFollowUp: true,
         specialty: { select: { id: true, name: true, symptoms: true, description: true } },
 
