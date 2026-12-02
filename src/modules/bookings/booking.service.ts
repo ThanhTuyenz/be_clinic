@@ -103,7 +103,6 @@ export class BookingService {
       if (await tx.appointment.count({ where: { bookingOrderId: appointment.bookingOrderId, status: 'HOLD' } }) === 0) {
         await tx.paymentTransaction.updateMany({ where: { invoice: { bookingOrderId: appointment.bookingOrderId }, status: 'PENDING' }, data: { status: 'FAILED' } });
         await tx.invoice.updateMany({ where: { bookingOrderId: appointment.bookingOrderId, status: 'UNPAID' }, data: { status: 'CANCELLED' } });
-        await tx.bookingOrder.updateMany({ where: { id: appointment.bookingOrderId, status: { in: ['UNPAID', 'PENDING_PAYMENT'] } }, data: { status: 'CANCELLED' } });
         await releaseVoucherUsage(tx, { bookingOrderId: appointment.bookingOrderId });
       }
       return true;
@@ -162,12 +161,6 @@ export class BookingService {
       await tx.invoice.updateMany({
         where: { id: payment.invoiceId, status: 'UNPAID', paidAt: null }, data: { status: 'CANCELLED' },
       });
-      if (payment.invoice.bookingOrderId) {
-        await tx.bookingOrder.updateMany({
-          where: { id: payment.invoice.bookingOrderId, status: { in: ['UNPAID', 'PENDING_PAYMENT'] } },
-          data: { status: 'CANCELLED' },
-        });
-      }
       await releaseVoucherUsage(tx, { bookingOrderId: payment.invoice.bookingOrderId });
       return true;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

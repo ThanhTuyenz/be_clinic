@@ -458,43 +458,68 @@ export class BookingFlowService {
       },
     };
 
-    const activeSchedules = await this.prisma.doctorSchedule.findMany({
-      where: {
-        ...scheduleWhere,
-        workDate: { gte: minDate, lte: maxDate },
-        slots: {
-          some: slotWhere,
+    const fetchActiveSchedules = () =>
+      this.prisma.doctorSchedule.findMany({
+        where: {
+          ...scheduleWhere,
+          workDate: { gte: minDate, lte: maxDate },
+          slots: { some: slotWhere },
         },
-      },
-      select: {
-        workDate: true,
-        branchId: true,
-        slots: {
-          where: slotWhere,
-          select: { startTime: true, capacity: true, occupiedCount: true },
+        select: {
+          workDate: true,
+          branchId: true,
+          slots: {
+            where: slotWhere,
+            select: { startTime: true, capacity: true, occupiedCount: true },
+          },
         },
-      },
-      orderBy: { workDate: 'asc' },
-    });
+        orderBy: { workDate: 'asc' },
+      });
 
-    const availableDateSet = new Set<string>();
-    for (const schedule of activeSchedules) {
-      const scheduleDateStr = schedule.workDate.toISOString().slice(0, 10);
-      const hasValidSlot = schedule.slots.some((slot) =>
-        slot.capacity > slot.occupiedCount && bookingMethodAcceptsSlot(dto.bookingMethodCode, { schedule }) && (!servicePackage || packageAcceptsSlot(
-          servicePackage.receptionSchedules, schedule.branchId, schedule.workDate, slot.startTime,
-        )),
-      );
+    const fetchSlotsForDate = (requestedDate: Date, endOfTargetDate: Date) =>
+      this.prisma.doctorScheduleSlot.findMany({
+        where: {
+          ...slotWhere,
+          schedule: {
+            ...scheduleWhere,
+            workDate: { gte: requestedDate, lte: endOfTargetDate },
+          },
+        },
+        include: BOOKING_SLOT_INCLUDE,
+        orderBy: [{ startTime: 'asc' }],
+      });
 
-      if (hasValidSlot) {
-        availableDateSet.add(scheduleDateStr);
+    const computeAvailableDates = (schedules: Awaited<ReturnType<typeof fetchActiveSchedules>>) => {
+      const availableDateSet = new Set<string>();
+      for (const schedule of schedules) {
+        const scheduleDateStr = schedule.workDate.toISOString().slice(0, 10);
+        const hasValidSlot = schedule.slots.some((slot) =>
+          slot.capacity > slot.occupiedCount && bookingMethodAcceptsSlot(dto.bookingMethodCode, { schedule }) && (!servicePackage || packageAcceptsSlot(
+            servicePackage.receptionSchedules, schedule.branchId, schedule.workDate, slot.startTime,
+          )),
+        );
+        if (hasValidSlot) availableDateSet.add(scheduleDateStr);
       }
+      return Array.from(availableDateSet).sort();
+    };
+
+    // Khi đã truyền dto.date, chạy song song truy vấn slot ngày đó và danh sách ngày khả dụng để giảm độ trễ
+    if (dto.date) {
+      const { requestedDate, endOfTargetDate } = bookingDates.resolveDate(dto.date);
+      const [activeSchedules, slots] = await Promise.all([
+        fetchActiveSchedules(),
+        fetchSlotsForDate(requestedDate, endOfTargetDate),
+      ]);
+      return {
+        date: dto.date,
+        availableDates: computeAvailableDates(activeSchedules),
+        ...this.formatBookingSlots(slots, servicePackage, dto.bookingMethodCode),
+      };
     }
 
-    const availableDates = Array.from(availableDateSet).sort();
-
-    // 4. Nếu truyền ngày cụ thể (hoặc mặc định ngày khả dụng gần nhất)
-    const targetDateStr = dto.date || availableDates[0];
+    const activeSchedules = await fetchActiveSchedules();
+    const availableDates = computeAvailableDates(activeSchedules);
+    const targetDateStr = availableDates[0];
     if (!targetDateStr) {
       return {
         date: null,
@@ -506,18 +531,7 @@ export class BookingFlowService {
     }
 
     const { requestedDate, endOfTargetDate } = bookingDates.resolveDate(targetDateStr);
-
-    const slots = await this.prisma.doctorScheduleSlot.findMany({
-      where: {
-        ...slotWhere,
-        schedule: {
-          ...scheduleWhere,
-          workDate: { gte: requestedDate, lte: endOfTargetDate },
-        },
-      },
-      include: BOOKING_SLOT_INCLUDE,
-      orderBy: [{ startTime: 'asc' }],
-    });
+    const slots = await fetchSlotsForDate(requestedDate, endOfTargetDate);
 
     return {
       date: targetDateStr,

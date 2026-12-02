@@ -55,14 +55,6 @@ enum AppointmentStatus {
   NO_SHOW
 }
 
-enum BookingOrderStatus {
-  UNPAID
-  PENDING_PAYMENT
-  PAID
-  CANCELLED
-  REFUNDED
-}
-
 enum InvoiceStatus {
   UNPAID
   PAID

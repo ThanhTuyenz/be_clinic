@@ -319,7 +319,7 @@ export function serialize(row: any) {
       paidAt: invoice.paidAt,
     } : null,
     payment: invoice ? {
-      status: invoice.status === 'PAID' ? 'paid' : (invoice.status === 'REFUNDED' ? 'refunded' : 'unpaid'),
+      status: invoice.status === 'PAID' ? 'paid' : invoice.status === 'REFUNDED' ? 'refunded' : 'unpaid',
       paid: invoice.status === 'PAID',
       amount: Number(invoice.totalAmount),
       method: payment?.method?.toLowerCase(),

@@ -28,7 +28,6 @@ export async function releaseCancelledHoldVoucher(
   if (await tx.appointment.count({
     where: { bookingOrderId: appointment.bookingOrderId, status: { not: 'CANCELLED' } },
   })) throw new BadRequestException('Đơn gia đình chưa thanh toán cần được hủy toàn bộ tại bước thanh toán. Không thể hủy riêng một thành viên khi hóa đơn chưa thay đổi.');
-  await tx.bookingOrder.updateMany({ where: { id: appointment.bookingOrderId, status: { in: ['UNPAID', 'PENDING_PAYMENT'] } }, data: { status: 'CANCELLED' } });
   await tx.invoice.updateMany({ where: { bookingOrderId: appointment.bookingOrderId, status: 'UNPAID' }, data: { status: 'CANCELLED' } });
   await tx.paymentTransaction.updateMany({ where: { invoice: { bookingOrderId: appointment.bookingOrderId }, status: 'PENDING' }, data: { status: 'CANCELLED' } });
   await releaseVoucherUsage(tx, { bookingOrderId: appointment.bookingOrderId });

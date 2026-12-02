@@ -10,7 +10,7 @@
     "consultationFee": 250000,
     "specialtySlug": "noi-tong-quat",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P101"
   },
@@ -25,7 +25,7 @@
     "consultationFee": 260000,
     "specialtySlug": "noi-tong-quat",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1594824813580-c116d44524c5?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P201"
   },
@@ -55,7 +55,7 @@
     "consultationFee": 300000,
     "specialtySlug": "tim-mach",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P103"
   },
@@ -70,7 +70,7 @@
     "consultationFee": 450000,
     "specialtySlug": "tim-mach",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1625134673337-519d4d10b313?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P203"
   },
@@ -85,7 +85,7 @@
     "consultationFee": 280000,
     "specialtySlug": "tim-mach",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1651008376811-b90baee60c1f?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P103"
   },
@@ -100,7 +100,7 @@
     "consultationFee": 280000,
     "specialtySlug": "tieu-hoa-gan-mat",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P201"
   },
@@ -115,7 +115,7 @@
     "consultationFee": 380000,
     "specialtySlug": "tieu-hoa-gan-mat",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1622902046580-2b47f47f5471?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P104"
   },
@@ -130,7 +130,7 @@
     "consultationFee": 250000,
     "specialtySlug": "tieu-hoa-gan-mat",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P201"
   },
@@ -145,7 +145,7 @@
     "consultationFee": 260000,
     "specialtySlug": "ho-hap",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1623854767648-e7bb8009f0db?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P105"
   },
@@ -160,7 +160,7 @@
     "consultationFee": 320000,
     "specialtySlug": "ho-hap",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1594824813580-c116d44524c5?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P201"
   },
@@ -175,7 +175,7 @@
     "consultationFee": 240000,
     "specialtySlug": "ho-hap",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P105"
   },
@@ -190,7 +190,7 @@
     "consultationFee": 270000,
     "specialtySlug": "noi-tiet-dai-thao-duong",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P201"
   },
@@ -205,7 +205,7 @@
     "consultationFee": 420000,
     "specialtySlug": "noi-tiet-dai-thao-duong",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P101"
   },
@@ -220,7 +220,7 @@
     "consultationFee": 250000,
     "specialtySlug": "noi-tiet-dai-thao-duong",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P201"
   },
@@ -235,7 +235,7 @@
     "consultationFee": 320000,
     "specialtySlug": "than-kinh",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1622902046580-2b47f47f5471?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P101"
   },
@@ -250,7 +250,7 @@
     "consultationFee": 300000,
     "specialtySlug": "than-kinh",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P202"
   },
@@ -265,7 +265,7 @@
     "consultationFee": 260000,
     "specialtySlug": "than-kinh",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P101"
   },
@@ -280,7 +280,7 @@
     "consultationFee": 290000,
     "specialtySlug": "ngoai-tong-quat",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P202"
   },
@@ -295,7 +295,7 @@
     "consultationFee": 270000,
     "specialtySlug": "ngoai-tong-quat",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P100"
   },
@@ -310,7 +310,7 @@
     "consultationFee": 240000,
     "specialtySlug": "ngoai-tong-quat",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P202"
   },
@@ -325,7 +325,7 @@
     "consultationFee": 300000,
     "specialtySlug": "ngoai-chan-thuong-chinh-hinh",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1623854767648-e7bb8009f0db?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P100"
   },
@@ -340,7 +340,7 @@
     "consultationFee": 390000,
     "specialtySlug": "ngoai-chan-thuong-chinh-hinh",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P202"
   },
@@ -355,7 +355,7 @@
     "consultationFee": 280000,
     "specialtySlug": "ngoai-chan-thuong-chinh-hinh",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1544723795-3fb6469f5b39?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P100"
   },
@@ -370,7 +370,7 @@
     "consultationFee": 250000,
     "specialtySlug": "nhi-khoa",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1594824813580-c116d44524c5?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P204"
   },
@@ -385,7 +385,7 @@
     "consultationFee": 300000,
     "specialtySlug": "nhi-khoa",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P102"
   },
@@ -400,7 +400,7 @@
     "consultationFee": 220000,
     "specialtySlug": "nhi-khoa",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1566492031773-4f4e44671857?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P204"
   },
@@ -415,7 +415,7 @@
     "consultationFee": 280000,
     "specialtySlug": "san-phu-khoa",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P204"
   },
@@ -430,7 +430,7 @@
     "consultationFee": 290000,
     "specialtySlug": "san-phu-khoa",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1594824813580-c116d44524c5?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P100"
   },
@@ -445,7 +445,7 @@
     "consultationFee": 350000,
     "specialtySlug": "san-phu-khoa",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P204"
   },
@@ -460,7 +460,7 @@
     "consultationFee": 260000,
     "specialtySlug": "mat",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1548142813-c348350df52b?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P107"
   },
@@ -475,7 +475,7 @@
     "consultationFee": 270000,
     "specialtySlug": "mat",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1552058544-f2b08422138a?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P205"
   },
@@ -490,7 +490,7 @@
     "consultationFee": 320000,
     "specialtySlug": "mat",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1594824813580-c116d44524c5?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1554151228-14d9def656e4?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P107"
   },
@@ -505,7 +505,7 @@
     "consultationFee": 270000,
     "specialtySlug": "tai-mui-hong",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P205"
   },
@@ -520,7 +520,7 @@
     "consultationFee": 280000,
     "specialtySlug": "tai-mui-hong",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P106"
   },
@@ -535,7 +535,7 @@
     "consultationFee": 250000,
     "specialtySlug": "tai-mui-hong",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1568602471122-7832951cc4c5?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P205"
   },
@@ -550,7 +550,7 @@
     "consultationFee": 240000,
     "specialtySlug": "rang-ham-mat",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1557862921-37829c790f19?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P100"
   },
@@ -565,7 +565,7 @@
     "consultationFee": 280000,
     "specialtySlug": "rang-ham-mat",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1678802013089-574e360074d7?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P201"
   },
@@ -580,7 +580,7 @@
     "consultationFee": 290000,
     "specialtySlug": "rang-ham-mat",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1542909168-82c3e7fdca5c?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P100"
   },
@@ -595,7 +595,7 @@
     "consultationFee": 270000,
     "specialtySlug": "da-lieu",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1696451203444-d04129a24b38?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P202"
   },
@@ -610,7 +610,7 @@
     "consultationFee": 290000,
     "specialtySlug": "da-lieu",
     "isFeatured": true,
-    "avatarUrl": "https://images.unsplash.com/photo-1594824813580-c116d44524c5?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1598550874175-4d0ef436c909?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-CENTRAL",
     "roomCode": "P108"
   },
@@ -625,7 +625,7 @@
     "consultationFee": 360000,
     "specialtySlug": "da-lieu",
     "isFeatured": false,
-    "avatarUrl": "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+    "avatarUrl": "https://images.unsplash.com/photo-1504257432389-52343af06ae3?auto=format&fit=crop&q=80&w=400",
     "branchCode": "VC-EAST",
     "roomCode": "P202"
   }

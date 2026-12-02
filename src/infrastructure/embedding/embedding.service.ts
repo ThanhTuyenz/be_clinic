@@ -9,6 +9,7 @@ export interface PackageForRetrieval {
   id: number;
   code: string;
   name: string;
+  imageUrl?: string | null;
   description: string;
   symptoms?: string[];
   price: number;
@@ -38,7 +39,7 @@ type PackageEmbeddingSource = Omit<PackageForRetrieval, 'price' | 'description' 
 /** Shared by catalog sync, background jobs and recommendation retrieval. */
 export function mapPackageForRetrieval(pkg: PackageEmbeddingSource): PackageForRetrieval {
   return {
-    id: pkg.id, code: pkg.code, name: pkg.name, price: Number(pkg.price), durationMin: pkg.durationMin,
+    id: pkg.id, code: pkg.code, name: pkg.name, imageUrl: pkg.imageUrl ?? null, price: Number(pkg.price), durationMin: pkg.durationMin,
     specialtyId: pkg.specialtyId, specialtyName: pkg.specialty?.name || 'Đa khoa',
     description: [pkg.description, pkg.specialty?.description].filter(Boolean).join(' - '),
     symptoms: [...new Set([...(pkg.symptoms || []), ...(pkg.specialty?.symptoms || [])])],

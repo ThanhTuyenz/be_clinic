@@ -1,11 +1,11 @@
 import { RECEPTION_SLOT_LOCATION_SELECT, appointmentBranch } from '../appointments/helpers/appointment-branch.helper.js';
 import {
-BadRequestException,
-ConflictException,
-Injectable,
-InternalServerErrorException,
-Logger,
-NotFoundException
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PayOS } from '@payos/node';
@@ -22,6 +22,8 @@ export class PaymentService {
   private payOS: PayOS | null = null;
   private readonly returnUrl: string;
   private readonly cancelUrl: string;
+  private readonly inFlightSyncs = new Map<number, Promise<any>>();
+  private readonly syncCooldown = new Map<number, { expiresAt: number; result: any }>();
 
   constructor(
     private readonly configService: ConfigService,
@@ -86,7 +88,7 @@ export class PaymentService {
       .replace(/[^a-zA-Z0-9 ]/g, '')
       .trim();
 
-    const result = clean ? clean : `HEN ${orderCode}`;
+    const result = clean ? clean : `VITACARE ${orderCode}`;
     return result.slice(0, 25);
   }
 
@@ -179,8 +181,8 @@ export class PaymentService {
     // A stable code lets retries recover a link even if the gateway succeeded before a timeout.
     let orderCode = pendingLink?.providerTransactionId ? Number(pendingLink.providerTransactionId)
       : Number.parseInt(createHash('sha256').update(invoice.id).digest('hex').slice(0, 12), 16);
-    const description = this.sanitizeDescription(
-      customDescription || `KHAM ${orderCode}`,
+    let description = this.sanitizeDescription(
+      customDescription || `VITACARE ${orderCode}`,
       orderCode,
     );
 
@@ -249,12 +251,19 @@ export class PaymentService {
           });
           if (!previous.count) throw new ConflictException('Giao dịch đã thay đổi. Vui lòng kiểm tra lại trạng thái.');
           // Keep old gateway references so late webhooks remain traceable.
-          return tx.paymentTransaction.create({ data: {
-            invoiceId: invoice.id, provider: 'PAYOS', providerTransactionId: String(orderCode),
-            idempotencyKey: `payos:${invoice.id}:${orderCode}`, method: 'VIETQR', amount: payAmount,
-          } });
+          return tx.paymentTransaction.create({
+            data: {
+              invoiceId: invoice.id, provider: 'PAYOS', providerTransactionId: String(orderCode),
+              idempotencyKey: `payos:${invoice.id}:${orderCode}`, method: 'VIETQR', amount: payAmount,
+            }
+          });
         });
+        description = this.sanitizeDescription(
+          customDescription || `VITACARE ${orderCode}`,
+          orderCode,
+        );
         paymentLinkData.orderCode = orderCode;
+        paymentLinkData.description = description;
         paymentLink = typeof (payos as any).createPaymentLink === 'function'
           ? await (payos as any).createPaymentLink(paymentLinkData)
           : await payos.paymentRequests.create(paymentLinkData, { timeout: 10_000, maxRetries: 0 });
@@ -263,12 +272,14 @@ export class PaymentService {
       // Never overwrite settlement evidence if a webhook has already completed the payment.
       const saved = await this.prisma.paymentTransaction.updateMany({
         where: { id: pendingPayment.id, status: 'PENDING' },
-        data: { rawPayload: {
-          orderCode, paymentLinkId: paymentLink.paymentLinkId,
-          checkoutUrl: paymentLink.checkoutUrl, qrCode: paymentLink.qrCode,
-          description, accountNumber: paymentLink.accountNumber || '',
-          accountName: paymentLink.accountName || '', bin: paymentLink.bin || '',
-        } },
+        data: {
+          rawPayload: {
+            orderCode, paymentLinkId: paymentLink.paymentLinkId,
+            checkoutUrl: paymentLink.checkoutUrl, qrCode: paymentLink.qrCode,
+            description, accountNumber: paymentLink.accountNumber || '',
+            accountName: paymentLink.accountName || '', bin: paymentLink.bin || '',
+          }
+        },
       });
       if (!saved.count) throw new ConflictException('Giao dịch đã cập nhật. Vui lòng kiểm tra lại trạng thái.');
 
@@ -384,11 +395,11 @@ export class PaymentService {
     const appointmentId = payment.invoice.bookingOrder.appointments[0]?.id;
 
     await this.settlement.handlePaymentWebhook('PAYOS_SIMULATE', {
-        paymentId: payment.id,
-        providerTransactionId: payment.providerTransactionId || `sim-${Date.now()}`,
-        status: 'SUCCESS',
-        payload: { mock: true, paymentId: payment.id },
-      });
+      paymentId: payment.id,
+      providerTransactionId: payment.providerTransactionId || `sim-${Date.now()}`,
+      status: 'SUCCESS',
+      payload: { mock: true, paymentId: payment.id },
+    });
 
     return {
       success: true,
@@ -419,10 +430,10 @@ export class PaymentService {
           ],
           ...(accountId
             ? {
-                invoice: {
-                  bookingOrder: { accountId },
-                },
-              }
+              invoice: {
+                bookingOrder: { accountId },
+              },
+            }
             : {}),
         },
         orderBy: { createdAt: 'desc' },
@@ -445,39 +456,78 @@ export class PaymentService {
       if (!ownedPayment) throw new NotFoundException('Không tìm thấy giao dịch thanh toán');
     }
 
-    try {
-      this.logger.log(`[PayOS Sync] Đang truy vấn trạng thái từ PayOS Gateway cho orderCode: ${orderCode}`);
-      const paymentInfo: any = typeof (payos as any).getPaymentLinkInformation === 'function'
-        ? await (payos as any).getPaymentLinkInformation(orderCode)
-        : await payos.paymentRequests.get(orderCode, { timeout: 5000, maxRetries: 0 });
+    const now = Date.now();
+    const cached = this.syncCooldown.get(orderCode);
+    if (cached && cached.expiresAt > now) {
+      return cached.result;
+    }
 
-      this.logger.log(`[PayOS Sync] Kết quả trạng thái PayOS [${paymentInfo.status}] cho orderCode ${orderCode}`);
+    const existingPromise = this.inFlightSyncs.get(orderCode);
+    if (existingPromise) {
+      return existingPromise;
+    }
 
-      if (paymentInfo.status === 'PAID') {
-        const reference = paymentInfo.transactions?.[0]?.reference || `PAYOS-${orderCode}`;
-        await this.handleSuccessfulPayment(orderCode, reference, paymentInfo);
-        return {
+    const syncTask = (async () => {
+      try {
+        this.logger.log(`[PayOS Sync] Đang truy vấn trạng thái từ PayOS Gateway cho orderCode: ${orderCode}`);
+        const paymentInfo: any = typeof (payos as any).getPaymentLinkInformation === 'function'
+          ? await (payos as any).getPaymentLinkInformation(orderCode)
+          : await payos.paymentRequests.get(orderCode, { timeout: 5000, maxRetries: 0 });
+
+        this.logger.log(`[PayOS Sync] Kết quả trạng thái PayOS [${paymentInfo.status}] cho orderCode ${orderCode}`);
+
+        if (paymentInfo.status === 'PAID') {
+          const reference = paymentInfo.transactions?.[0]?.reference || `PAYOS-${orderCode}`;
+          await this.handleSuccessfulPayment(orderCode, reference, paymentInfo);
+          const paidResult = {
+            success: true,
+            status: 'PAID',
+            orderCode,
+            paymentInfo,
+          };
+          this.syncCooldown.set(orderCode, { expiresAt: Date.now() + 10_000, result: paidResult });
+          return paidResult;
+        }
+
+        if (paymentInfo.status === 'CANCELLED' && accountId && this.bookingService) {
+          await this.bookingService.cancelUnpaidPayment(String(orderCode), accountId);
+        }
+
+        const isTerminalUnpaid = paymentInfo.status === 'EXPIRED' || paymentInfo.status === 'CANCELLED';
+        if (isTerminalUnpaid) {
+          await this.prisma.paymentTransaction.updateMany({
+            where: { providerTransactionId: String(orderCode), status: 'PENDING' },
+            data: { status: 'FAILED' },
+          });
+        }
+
+        const result = {
           success: true,
-          status: 'PAID',
+          status: paymentInfo.status,
           orderCode,
           paymentInfo,
         };
+        this.syncCooldown.set(orderCode, {
+          expiresAt: Date.now() + (isTerminalUnpaid ? 10 * 60_000 : 10_000),
+          result,
+        });
+        return result;
+      } catch (err: any) {
+        const isRateLimited = err?.status === 429 || String(err?.message || '').includes('429');
+        if (isRateLimited) {
+          this.logger.warn(`[PayOS Sync] PayOS giới hạn tần suất (HTTP 429) cho orderCode ${orderCode}, tạm giãn 30s.`);
+          this.syncCooldown.set(orderCode, { expiresAt: Date.now() + 30_000, result: null });
+          return null;
+        }
+        this.logger.error(`[PayOS Sync] Lỗi khi gọi getPaymentLinkInformation: ${err.message}`);
+        return null;
+      } finally {
+        this.inFlightSyncs.delete(orderCode);
       }
+    })();
 
-      if (paymentInfo.status === 'CANCELLED' && accountId && this.bookingService) {
-        await this.bookingService.cancelUnpaidPayment(String(orderCode), accountId);
-      }
-
-      return {
-        success: true,
-        status: paymentInfo.status,
-        orderCode,
-        paymentInfo,
-      };
-    } catch (err: any) {
-      this.logger.error(`[PayOS Sync] Lỗi khi gọi getPaymentLinkInformation: ${err.message}`);
-      return null;
-    }
+    this.inFlightSyncs.set(orderCode, syncTask);
+    return syncTask;
   }
 
   async paymentStatus(appointmentIdOrOrderId: string, accountId: string) {
@@ -504,7 +554,8 @@ export class PaymentService {
         scheduleSlot: {
           select: {
             schedule: {
-              select: { branchId: true,
+              select: {
+                branchId: true,
                 room: { select: { id: true, code: true, name: true } },
                 branch: { select: { id: true, name: true, address: true } },
               },
@@ -522,7 +573,6 @@ export class PaymentService {
           id: true,
           orderCode: true,
           groupType: true,
-          status: true,
           totalAmount: true,
           invoice: { select: { status: true, payments: { select: { status: true }, orderBy: { createdAt: 'desc' }, take: 1 } } },
           appointments: {
@@ -544,7 +594,7 @@ export class PaymentService {
         appointmentId: firstAppt?.id || order.id,
         orderCode: order.orderCode,
         groupType: order.groupType,
-        status: order.status,
+        status: order.invoice?.status ?? 'UNPAID',
         paymentStatus: order.invoice?.status === 'PAID' ? 'SUCCESS' : order.invoice?.payments[0]?.status ?? null,
         totalAmount: Number(order.totalAmount),
         appointments: order.appointments.map((a: any) => ({
