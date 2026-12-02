@@ -493,13 +493,24 @@ export class PaymentService {
           await this.bookingService.cancelUnpaidPayment(String(orderCode), accountId);
         }
 
+        const isTerminalUnpaid = paymentInfo.status === 'EXPIRED' || paymentInfo.status === 'CANCELLED';
+        if (isTerminalUnpaid) {
+          await this.prisma.paymentTransaction.updateMany({
+            where: { providerTransactionId: String(orderCode), status: 'PENDING' },
+            data: { status: 'FAILED' },
+          });
+        }
+
         const result = {
           success: true,
           status: paymentInfo.status,
           orderCode,
           paymentInfo,
         };
-        this.syncCooldown.set(orderCode, { expiresAt: Date.now() + 10_000, result });
+        this.syncCooldown.set(orderCode, {
+          expiresAt: Date.now() + (isTerminalUnpaid ? 10 * 60_000 : 10_000),
+          result,
+        });
         return result;
       } catch (err: any) {
         const isRateLimited = err?.status === 429 || String(err?.message || '').includes('429');
