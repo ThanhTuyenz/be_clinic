@@ -185,7 +185,73 @@ export class SystemCatalogService {
         include: { branch: { select: { id: true, name: true } }, specialty: { select: { id: true, name: true } } },
         orderBy: [{ branch: { name: 'asc' } }, { specialty: { name: 'asc' } }],
       })
-      return { items: rows }
+      if (!rows.length) return { items: rows }
+
+      const rowBranchIds = [...new Set(rows.map((r: any) => Number(r.branchId)).filter(Boolean))] as number[]
+      const rowSpecialtyIds = [...new Set(rows.map((r: any) => Number(r.specialtyId)).filter(Boolean))] as number[]
+
+      const [roomLinks, packages, doctors] = await Promise.all([
+        this.prisma.clinicRoomSpecialty.findMany({
+          where: {
+            isActive: true,
+            specialtyId: { in: rowSpecialtyIds },
+            room: { isActive: true, branchId: { in: rowBranchIds } },
+          },
+          select: {
+            specialtyId: true,
+            room: { select: { id: true, code: true, name: true, branchId: true } },
+          },
+        }),
+        this.prisma.servicePackage.findMany({
+          where: {
+            isActive: true,
+            specialtyId: { in: rowSpecialtyIds },
+            branches: { some: { branchId: { in: rowBranchIds } } },
+          },
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            specialtyId: true,
+            branches: { select: { branchId: true } },
+          },
+        }),
+        this.prisma.doctor.findMany({
+          where: {
+            isActive: true,
+            specialties: { some: { specialtyId: { in: rowSpecialtyIds } } },
+            user: { isDeleted: false, isBlocked: false, branchId: { in: rowBranchIds } },
+          },
+          select: {
+            id: true,
+            academicRank: true,
+            user: { select: { fullName: true, branchId: true } },
+            specialties: { select: { specialtyId: true } },
+          },
+        }),
+      ])
+
+      return {
+        items: rows.map((row: any) => {
+          const bId = Number(row.branchId)
+          const sId = Number(row.specialtyId)
+          return {
+            ...row,
+            activeRooms: roomLinks
+              .filter((rl) => rl.specialtyId === sId && rl.room.branchId === bId)
+              .map((rl) => rl.room),
+            activePackages: packages
+              .filter((pkg) => pkg.specialtyId === sId && pkg.branches.some((b) => b.branchId === bId))
+              .map(({ id, code, name }) => ({ id, code, name })),
+            activeDoctors: doctors
+              .filter((doc) => doc.user.branchId === bId && doc.specialties.some((s) => s.specialtyId === sId))
+              .map((doc) => ({
+                id: doc.id,
+                fullName: doc.academicRank ? `${doc.academicRank} ${doc.user.fullName}` : doc.user.fullName,
+              })),
+          }
+        }),
+      }
     }
     if (resource === 'room-specialties') {
       const baseWhere: any = isBranchManager ? { room: { branchId: { in: branchIds } } } : {}
@@ -214,9 +280,20 @@ export class SystemCatalogService {
           bookingMethod: PACKAGE_DEPLOYMENT_SELECT.bookingMethod, branches: PACKAGE_DEPLOYMENT_SELECT.branches,
           specialty: { select: { id: true, name: true } } }
       : resource === 'rooms'
-      ? { branch: { select: { id: true, name: true, address: true } } }
+      ? {
+          branch: { select: { id: true, name: true, address: true } },
+          specialties: {
+            where: { isActive: true },
+            select: { id: true, specialtyId: true, specialty: { select: { id: true, name: true } } },
+          },
+        }
       : resource === 'specialties'
-      ? { branches: { where: { isActive: true }, select: { branchId: true } } }
+      ? {
+          branches: {
+            where: { isActive: true },
+            select: { branchId: true, branch: { select: { id: true, name: true } } },
+          },
+        }
       : resource === 'branches'
       ? { users: { where: { role: 'BRANCH_MANAGER', isDeleted: false }, select: { id: true, fullName: true, email: true, isBlocked: true, status: true } } }
       : undefined

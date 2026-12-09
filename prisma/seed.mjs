@@ -188,13 +188,12 @@ async function main() {
   // 3. Khởi tạo Phương thức đặt khám
   console.log('3. Cấu hình các phương thức đặt khám...');
   const bookingMethodSeeds = [
-    ['SPECIALTY_EXAM', 'Khám Trong Giờ', 'Đặt lịch khám trong giờ hoạt động của phòng khám theo chuyên khoa phù hợp', 1],
+    ['SPECIALTY_EXAM', 'Khám Chuyên Khoa', 'Đặt lịch khám trong giờ hoạt động của phòng khám theo chuyên khoa phù hợp', 1],
     ['CONSULTATION', 'Khám Cùng Bác Sĩ', 'Chủ động chọn bác sĩ CKI - CKII theo học hàm và kinh nghiệm', 2],
     ['ONLINE_CONSULTATION', 'Tư Vấn Online', 'Gọi video 1:1 cùng bác sĩ, đọc kết quả xét nghiệm từ xa', 3],
-    ['FOLLOWUP_EXAM', 'Tái Khám', 'Đặt lịch tái khám với bác sĩ đã điều trị để theo dõi sức khỏe định kỳ', 4],
-    ['FAMILY_BOOKING', 'Khám Gia Đình', 'Chăm sóc ông bà, cha mẹ và con nhỏ trên cùng một tài khoản', 5],
-    ['AFTER_HOURS', 'Khám Ngoài Giờ', 'Khám vào thứ Bảy và Chủ nhật theo lịch tiếp nhận của cơ sở', 6],
-    ['HEALTH_PACKAGE', 'Gói Khám Sức Khỏe', 'Đăng ký gói khám sức khỏe tổng quát và chuyên sâu.', 7],
+    ['FAMILY_BOOKING', 'Khám Gia Đình', 'Chăm sóc ông bà, cha mẹ và con nhỏ trên cùng một tài khoản', 4],
+    ['AFTER_HOURS', 'Khám Ngoài Giờ', 'Khám vào thứ Bảy và Chủ nhật theo lịch tiếp nhận của cơ sở', 5],
+    ['HEALTH_PACKAGE', 'Gói Khám Sức Khỏe', 'Đăng ký gói khám sức khỏe tổng quát và chuyên sâu.', 6],
   ];
 
   const bookingMethodsMap = new Map();
@@ -1121,7 +1120,6 @@ async function seedAppointmentScenarios(prisma, { accounts, branchMap }) {
     await prisma.$transaction(async tx => {
       const order = await tx.bookingOrder.create({ data: {
         accountId: profile.accountId, orderCode: 'ORD-' + scenario.code, groupType: 'SINGLE',
-        status: ['CANCELLED', 'EXPIRED'].includes(scenario.status) ? 'CANCELLED' : paid ? 'PAID' : 'UNPAID',
         totalAmount: total, note: '[DEMO] ' + scenario.status, createdAt,
       } });
       await tx.appointment.create({ data: {

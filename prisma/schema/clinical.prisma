@@ -94,7 +94,6 @@ model Doctor {
   consultationFee Decimal                   @default(0) @map("consultation_fee") @db.Decimal(12, 2)
   onlineConsultationFee Decimal?            @map("online_consultation_fee") @db.Decimal(12, 2)
   isOnlineConsultationEnabled Boolean        @default(false) @map("is_online_consultation_enabled")
-  slotDuration    Int                       @default(30) @map("slot_duration")
   isFeatured      Boolean                   @default(false) @map("is_featured")
   isActive        Boolean                   @default(true) @map("is_active")
   createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)

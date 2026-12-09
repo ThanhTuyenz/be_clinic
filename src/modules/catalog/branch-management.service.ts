@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma/prisma.service.js';
 import { calculateEffectivePermissions } from '../auth/permissions/constants/permissions.constant.js';
-import { AssignBranchManagerDto } from './dtos/assign-branch-manager.dto.js';
+import { AssignBranchManagerDto, RemoveBranchManagerDto } from './dtos/assign-branch-manager.dto.js';
 
 const managerSelect = { id: true, fullName: true, email: true, phoneNumber: true, isBlocked: true, status: true } satisfies Prisma.UserSelect;
 
@@ -37,6 +37,34 @@ export class BranchManagementService {
       });
       return { branch, currentManagers, candidates };
     });
+  }
+
+  async remove(actorId: string, branchId: number, dto: RemoveBranchManagerDto) {
+    try {
+      return await this.prisma.$transaction(async tx => {
+        await this.authorize(tx, actorId);
+        await tx.$queryRaw`SELECT id FROM branches WHERE id = ${branchId} FOR UPDATE`;
+        const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { id: true } });
+        if (!branch) throw new NotFoundException('Không tìm thấy chi nhánh.');
+        const current = await tx.user.findMany({ where: { branchId, role: 'BRANCH_MANAGER', isDeleted: false }, select: { id: true } });
+        const ids = current.map(user => user.id).sort();
+        if (JSON.stringify(ids) !== JSON.stringify([...dto.expectedManagerIds].sort())) {
+          throw new ConflictException('Người quản lý đã thay đổi. Vui lòng tải lại danh sách trước khi gỡ bổ nhiệm.');
+        }
+        if (!ids.length) return { removedManagerIds: [] };
+        await tx.user.updateMany({ where: { branchId, role: 'BRANCH_MANAGER', id: { in: ids } }, data: { branchId: null } });
+        await tx.auditLog.create({ data: {
+          actorId, action: 'BRANCH_MANAGER_REMOVED', targetType: 'Branch', targetId: String(branchId),
+          metadata: { previousManagerIds: ids },
+        } });
+        return { removedManagerIds: ids };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+        throw new ConflictException('Phân công vừa được cập nhật. Vui lòng tải lại và thử lại.');
+      }
+      throw error;
+    }
   }
 
   async assign(actorId: string, branchId: number, dto: AssignBranchManagerDto) {

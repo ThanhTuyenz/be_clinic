@@ -49,7 +49,6 @@ export function buildDoctorProfileData(input: ProfileInput, stored?: StoredProfi
     ...(input.onlineConsultationFee !== undefined ? { onlineConsultationFee: input.onlineConsultationFee } : {}),
     ...(input.isOnlineConsultationEnabled !== undefined ? { isOnlineConsultationEnabled: input.isOnlineConsultationEnabled } : {}),
     ...(input.doctorIsActive !== undefined ? { isActive: input.doctorIsActive } : {}),
-    ...(input.slotDuration !== undefined ? { slotDuration: input.slotDuration } : {}),
     ...(input.isFeatured !== undefined ? { isFeatured: input.isFeatured } : {}),
     biography,
     avatarUrl,

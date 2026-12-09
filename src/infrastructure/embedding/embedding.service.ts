@@ -42,7 +42,7 @@ export function mapPackageForRetrieval(pkg: PackageEmbeddingSource): PackageForR
     id: pkg.id, code: pkg.code, name: pkg.name, imageUrl: pkg.imageUrl ?? null, price: Number(pkg.price), durationMin: pkg.durationMin,
     specialtyId: pkg.specialtyId, specialtyName: pkg.specialty?.name || 'Đa khoa',
     description: [pkg.description, pkg.specialty?.description].filter(Boolean).join(' - '),
-    symptoms: [...new Set([...(pkg.symptoms || []), ...(pkg.specialty?.symptoms || [])])],
+    symptoms: [...new Set(pkg.symptoms || [])],
     targetGender: pkg.targetGender, minAge: pkg.minAge, maxAge: pkg.maxAge,
     isFollowUp: pkg.isFollowUp === true || /(?:^|-)FOLLOWUP$/i.test(pkg.code) || /\btai kham\b/.test(normalizeSearch(pkg.name)),
   };
@@ -134,12 +134,12 @@ export class EmbeddingService {
    * emveeding cho goi kham benh
    */
   buildPackageEmbeddingText(pkg: { name: string; specialtyName?: string; description?: string; symptoms?: string[] }): string {
-    const specialty = pkg.specialtyName ? `Chuyên khoa: ${pkg.specialtyName}. ` : '';
-    const desc = pkg.description ? `Mô tả: ${pkg.description.slice(0, 500)}. ` : '';
-    const symptomsStr = Array.isArray(pkg.symptoms) && pkg.symptoms.length > 0
-      ? `Triệu chứng lâm sàng: ${pkg.symptoms.join(', ')}`
-      : '';
-    return `Gói khám: ${pkg.name}. ${specialty}${desc}${symptomsStr}`.trim();
+    const parts = [
+      pkg.name?.trim(),
+      pkg.specialtyName?.trim(),
+      Array.isArray(pkg.symptoms) && pkg.symptoms.length > 0 ? pkg.symptoms.join(', ') : '',
+    ].filter(Boolean);
+    return parts.join('. ');
   }
 
   /**

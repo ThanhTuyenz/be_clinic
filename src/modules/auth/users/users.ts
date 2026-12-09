@@ -16,7 +16,6 @@ export type UserUpdate = Omit<Partial<User>, 'customPermissions'> & DoctorProfil
   licenseNumber?: string | null;
   experienceYears?: number | null;
   consultationFee?: number | null;
-  slotDuration?: number | null;
   isFeatured?: boolean | null;
   biography?: string | null;
 };
@@ -31,6 +30,7 @@ export type FindUsersOptions = IPaginationOptions & {
   name?: string;
   isBlocked?: boolean;
   isDeleted?: boolean;
+  requesterId?: string;
 };
 
 export interface IUsersService {

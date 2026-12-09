@@ -187,6 +187,21 @@ export class PatientProfilesService {
     }
   }
 
+  async remove(accountId: string, id: string): Promise<{ deleted: true; id: string }> {
+    const profile = await this.prisma.patientProfile.findFirst({ where: { id, accountId } });
+    if (!profile) throw new NotFoundException('Không tìm thấy hồ sơ bệnh nhân');
+    if (profile.isMainProfile) {
+      throw new BadRequestException('Không thể xóa hồ sơ chính của tài khoản.');
+    }
+    const appointmentCount = await this.prisma.appointment.count({ where: { patientProfileId: id } });
+    if (appointmentCount > 0) {
+      throw new ConflictException('Không thể xóa hồ sơ đã có lịch hẹn hoặc lịch sử khám bệnh.');
+    }
+    await this.prisma.patientProfile.delete({ where: { id } });
+    await this.recommendationService.invalidateCache(id).catch(() => {});
+    return { deleted: true, id };
+  }
+
   async getMedicalRecord(userId: string, patientProfileId: string) {
     if (!patientProfileId) throw new BadRequestException('Thiếu mã hồ sơ bệnh nhân');
 

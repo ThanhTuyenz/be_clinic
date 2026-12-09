@@ -106,8 +106,8 @@ export class AdminDashboardService {
     const noShow = count('NO_SHOW')
     return {
       total: hold + confirmed + checkedIn + examined + cancelled + noShow,
-      pending: hold,
-      confirmed: confirmed + checkedIn,
+      pending: hold + confirmed,
+      confirmed: checkedIn,
       examined,
       cancelled,
       hold,

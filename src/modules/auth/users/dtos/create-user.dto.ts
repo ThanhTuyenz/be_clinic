@@ -99,10 +99,6 @@ export class CreateUserDto extends DoctorProfileDto {
   @Max(9999999999.99)
   consultationFee?: number | null;
 
-  @ApiProperty({ example: 30, required: false })
-  @IsOptional()
-  slotDuration?: number | null;
-
   @ApiProperty({ required: false })
   @IsOptional()
   @IsBoolean()

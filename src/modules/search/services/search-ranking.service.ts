@@ -8,7 +8,7 @@ export class SearchRankingService {
   private readonly logger = new Logger(SearchRankingService.name);
   private readonly rankWindow = 50;
   private readonly rrfConstant = 60;
-  private readonly minSemanticScore = 0.4;
+  private readonly minSemanticScore = 0.5;
   private readonly relativeScoreRatio = 0.85;
 
   constructor(private readonly embedding: EmbeddingService) { }
@@ -23,7 +23,13 @@ export class SearchRankingService {
     if (!candidates.length) return [];
     const keyword = candidates.map(pkg => ({
       package: pkg, score: intent.text
-        ? Math.max(searchTextScore(intent.text, pkg.name), searchTextScore(intent.text, pkg.specialtyName)) : 1
+        ? Math.max(
+            searchTextScore(intent.text, pkg.name),
+            searchTextScore(intent.text, pkg.specialtyName),
+            0,
+            ...(pkg.symptoms || []).map(symptom => searchTextScore(intent.text, symptom)),
+          )
+        : 1,
     }));
 
     if (intent.text && !keyword.some(item => item.score > 0)) {
