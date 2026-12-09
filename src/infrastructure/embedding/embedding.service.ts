@@ -240,6 +240,34 @@ export class EmbeddingService {
   }
 
   /**
+   * Dọn các key vector cũ / của gói đã ngừng hoạt động hoặc đã bị xóa khỏi DB.
+   */
+  async pruneInactivePackageVectors(activeIds: number[]): Promise<number> {
+    if (!this.redis.isEnabled()) return 0;
+    const client = this.redis.getClient();
+    if (!client) return 0;
+    try {
+      const redisPrefix = client.options.keyPrefix || '';
+      const activeKeys = new Set(activeIds.map(id => `${redisPrefix}${this.vectorKeyPrefix}${id}`));
+      const [vssKeys, legacyKeys] = await Promise.all([
+        client.keys(`${redisPrefix}pkg_vss:*`),
+        client.keys(`${redisPrefix}vector:pkg:*`),
+      ]);
+      const stale = [...vssKeys, ...legacyKeys]
+        .filter(fullKey => !activeKeys.has(fullKey))
+        .map(fullKey => (redisPrefix && fullKey.startsWith(redisPrefix) ? fullKey.slice(redisPrefix.length) : fullKey));
+      if (stale.length > 0) {
+        await this.redis.delete(...stale);
+        this.logger.log(`[Embedding] Pruned ${stale.length} stale Redis package vector keys`);
+      }
+      return stale.length;
+    } catch (err: any) {
+      this.logger.warn(`Failed to prune stale package vectors: ${err?.message}`);
+      return 0;
+    }
+  }
+
+  /**
   laya top k goii kham bang HNSW index cua redis search
    */
   async retrieveTopPackages(
