@@ -110,10 +110,6 @@ export class UpdateUserAdminDto extends DoctorProfileDto {
   @Max(9999999999.99)
   consultationFee?: number | null;
 
-  @ApiPropertyOptional({ example: 30 })
-  @IsOptional()
-  slotDuration?: number | null;
-
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()

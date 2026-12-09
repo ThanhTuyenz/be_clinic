@@ -1,5 +1,5 @@
 import { ExcludeRoles } from '../../common/decorators/exclude-roles.decorator.js';
-import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AppPermission } from '../auth/permissions/constants/permissions.constant.js';
@@ -42,6 +42,13 @@ export class PatientProfilesController {
     const user = request.user!;
     const isStaff = ['CHAIN_MANAGER', 'SUPER_ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST'].includes(user.role);
     return this.service.update(user.id, id, dto, isStaff);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(AppPermission.PATIENT_UPDATE)
+  @ApiOperation({ summary: 'Xóa hồ sơ người thân chưa phát sinh lịch khám' })
+  remove(@Req() request: Request, @Param('id') id: string) {
+    return this.service.remove(request.user!.id, id);
   }
 
   @Get(':id/medical-records')

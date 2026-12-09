@@ -48,8 +48,7 @@ export class SchedulesService {
     branchId: number,
     doctor: { specialties: { specialtyId: number }[] },
   ) {
-    // Cho phép ca chưa phân phòng; khi chọn phòng phải kiểm tra cấu hình chuyên khoa.
-    if (!roomId) return;
+    if (!roomId) throw new BadRequestException('Vui lòng chọn phòng khám cho ca làm việc.');
     const room = await this.prisma.clinicRoom.findFirst({
       where: { id: roomId, branchId, isActive: true },
       select: ASSIGNED_ROOM_SELECT,

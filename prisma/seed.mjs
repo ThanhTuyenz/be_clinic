@@ -188,13 +188,12 @@ async function main() {
   // 3. Khởi tạo Phương thức đặt khám
   console.log('3. Cấu hình các phương thức đặt khám...');
   const bookingMethodSeeds = [
-    ['SPECIALTY_EXAM', 'Khám Trong Giờ', 'Đặt lịch khám trong giờ hoạt động của phòng khám theo chuyên khoa phù hợp', 1],
+    ['SPECIALTY_EXAM', 'Khám Chuyên Khoa', 'Đặt lịch khám trong giờ hoạt động của phòng khám theo chuyên khoa phù hợp', 1],
     ['CONSULTATION', 'Khám Cùng Bác Sĩ', 'Chủ động chọn bác sĩ CKI - CKII theo học hàm và kinh nghiệm', 2],
     ['ONLINE_CONSULTATION', 'Tư Vấn Online', 'Gọi video 1:1 cùng bác sĩ, đọc kết quả xét nghiệm từ xa', 3],
-    ['FOLLOWUP_EXAM', 'Tái Khám', 'Đặt lịch tái khám với bác sĩ đã điều trị để theo dõi sức khỏe định kỳ', 4],
-    ['FAMILY_BOOKING', 'Khám Gia Đình', 'Chăm sóc ông bà, cha mẹ và con nhỏ trên cùng một tài khoản', 5],
-    ['AFTER_HOURS', 'Khám Ngoài Giờ', 'Khám vào thứ Bảy và Chủ nhật theo lịch tiếp nhận của cơ sở', 6],
-    ['HEALTH_PACKAGE', 'Gói Khám Sức Khỏe', 'Đăng ký gói khám sức khỏe tổng quát và chuyên sâu.', 7],
+    ['FAMILY_BOOKING', 'Khám Gia Đình', 'Chăm sóc ông bà, cha mẹ và con nhỏ trên cùng một tài khoản', 4],
+    ['AFTER_HOURS', 'Khám Ngoài Giờ', 'Khám vào thứ Bảy và Chủ nhật theo lịch tiếp nhận của cơ sở', 5],
+    ['HEALTH_PACKAGE', 'Gói Khám Sức Khỏe', 'Đăng ký gói khám sức khỏe tổng quát và chuyên sâu.', 6],
   ];
 
   const bookingMethodsMap = new Map();
@@ -406,6 +405,7 @@ async function main() {
     // Dịch vụ chuyên khoa với hình ảnh riêng biệt (không trùng lặp) và triệu chứng chi tiết
     const SPECIALTY_EXTRA_METADATA = {
       'noi-tong-quat': {
+        standardName: 'Khám Nội tổng quát chuyên sâu',
         symptoms: ['Mệt mỏi suy nhược', 'Người mệt mỏi rã rời, uể oải kéo dài', 'Ăn uống kém, chán ăn', 'Sụt cân không rõ nguyên nhân', 'Sốt kéo dài, ớn lạnh', 'Kiểm tra sức khỏe định kỳ tổng thể'],
         notes: 'Nhịn ăn sáng ít nhất 6-8 tiếng để lấy máu xét nghiệm đường huyết, mỡ máu và men gan. Không uống nước ngọt, sữa hay cà phê.',
         standardDesc: 'Khám lâm sàng toàn diện các cơ quan nội khoa, đánh giá chỉ số sinh hiệu và tầm soát sớm các bệnh lý lối sống.',
@@ -415,6 +415,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1582750433449-648ed127bb54?w=800&auto=format&fit=crop&q=80',
       },
       'tim-mach': {
+        standardName: 'Khám chuyên sâu Tim mạch & Huyết áp',
         symptoms: ['Tức ngực, đau tức ngực bên trái', 'Hồi hộp đánh trống ngực, tim đập nhanh thình thịch', 'Khó thở, leo cầu thang hay bị hụt hơi', 'Huyết áp cao, máu lên cao, đầu nặng trĩu', 'Chóng mặt, đứng lên ngồi xuống tối sầm mặt choáng váng', 'Huyết áp không ổn định'],
         notes: 'Mang theo toa thuốc và kết quả điện tim/siêu âm tim cũ (nếu có). Tránh dùng cà phê, thuốc lá, trà đậm hoặc chất kích thích trong vòng 12h trước khám.',
         standardDesc: 'Khám lâm sàng chuyên sâu, nghe tim phổi, đo huyết áp và tầm soát các bệnh lý mạch vành, rối loạn nhịp tim, tăng huyết áp.',
@@ -424,6 +425,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=800&auto=format&fit=crop&q=80',
       },
       'tieu-hoa-gan-mat': {
+        standardName: 'Khám Tiêu hóa – Dạ dày & Gan mật',
         symptoms: ['Đau thượng vị, đau âm ỉ bụng trên', 'Đầy hơi khó tiêu, ăn không tiêu', 'Ợ chua, ợ hơi, nóng rát vùng thượng vị, trào ngược dạ dày', 'Buồn nôn, sáng dậy miệng đắng, ăn đồ dầu mỡ buồn nôn', 'Rối loạn tiêu hóa, đi ngoài thất thường, lúc táo bón lúc lỏng', 'Đau bụng quặn, chướng bụng'],
         notes: 'Nên nhịn ăn ít nhất 6 tiếng trước giờ khám nếu có chỉ định siêu âm ổ bụng hoặc nội soi tiêu hóa. Uống nhiều nước lọc.',
         standardDesc: 'Thăm khám và chẩn đoán các bệnh lý dạ dày, đại tràng, gan mật tụy, viêm loét đường tiêu hóa và trào ngược dạ dày thực quản.',
@@ -433,6 +435,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=800&auto=format&fit=crop&q=80',
       },
       'ho-hap': {
+        standardName: 'Khám Hô hấp & Phế quản chuyên sâu',
         symptoms: ['Ho khan kéo dài nhiều tuần', 'Ho có đờm, tối nằm xuống càng ho nhiều', 'Thở khò khè, khó thở, tức ngực khi trở trời', 'Hụt hơi, thở ngắn', 'Đau ngực khi ho hoặc hít sâu'],
         notes: 'Giữ ấm cơ thể, đeo khẩu trang y tế và mang theo phim chụp X-quang/CT phổi gần nhất nếu có.',
         standardDesc: 'Khám chẩn đoán các bệnh lý phế quản, hen suyễn, phổi tắc nghẽn mạn tính COPD và nhiễm trùng đường hô hấp.',
@@ -442,6 +445,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=800&auto=format&fit=crop&q=80',
       },
       'noi-tiet-dai-thao-duong': {
+        standardName: 'Khám Đái tháo đường & Tuyến giáp',
         symptoms: ['Khát nước liên tục, uống nhiều nước', 'Tiểu nhiều, hay tiểu đêm nhiều lần', 'Sụt cân nhanh dù ăn uống bình thường', 'Mệt mỏi, đói nhanh, run tay tụt đường huyết', 'Rối loạn tuyến giáp, cổ to, hồi hộp đổ mồ hôi'],
         notes: 'Nhịn ăn sáng ít nhất 8 tiếng trước khi làm xét nghiệm đường huyết lúc đói và HbA1c.',
         standardDesc: 'Khám sàng lọc và quản lý đái tháo đường, tiền đái tháo đường, rối loạn chuyển hóa và bệnh lý tuyến giáp.',
@@ -451,6 +455,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1551076805-e1869033e561?w=800&auto=format&fit=crop&q=80',
       },
       'than-kinh': {
+        standardName: 'Khám Đau đầu, Mất ngủ & Tiền đình',
         symptoms: ['Đau đầu, đau nửa đầu giật giật, chói ánh sáng', 'Mất ngủ triền miên, trằn trọc khó ngủ tới khuya', 'Chóng mặt, đầu óc quay cuồng, rối loạn tiền đình', 'Hay quên, suy giảm trí nhớ, kém tập trung', 'Tê bì tay chân, ngồi lâu đứng dậy bị kiến bò'],
         notes: 'Ghi chú lại tần suất cơn đau đầu, thời gian mất ngủ và danh sách thuốc an thần/giảm đau đang sử dụng (nếu có).',
         standardDesc: 'Thăm khám chuyên sâu đau đầu, mất ngủ mạn tính, rối loạn tiền đình, suy giảm trí nhớ và bệnh lý thần kinh ngoại biên.',
@@ -460,6 +465,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=800&auto=format&fit=crop&q=80',
       },
       'ngoai-tong-quat': {
+        standardName: 'Khám Ngoại tiêu hóa & Tiểu phẫu',
         symptoms: ['Đau bụng khu trú, đau hố chậu phải hoặc vùng hạ vị', 'Khối phồng vùng bẹn, thoát vị bẹn', 'Khối u cục dưới da, hạch sưng đau', 'Đau rát hậu môn, đi ngoài ra máu, nghi ngờ trĩ', 'Kiểm tra vết thương, áp xe phần mềm'],
         notes: 'Mang theo kết quả siêu âm hoặc hồ sơ phẫu thuật trước đây (nếu có).',
         standardDesc: 'Khám tư vấn bệnh lý ngoại khoa tiêu hóa, thành bụng, hậu môn trực tràng, u phần mềm và đánh giá chỉ định tiểu phẫu.',
@@ -469,6 +475,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1538108149393-fbbd81895907?w=800&auto=format&fit=crop&q=80',
       },
       'ngoai-chan-thuong-chinh-hinh': {
+        standardName: 'Khám Cơ xương khớp & Cột sống',
         symptoms: ['Đau mỏi vai gáy lan xuống cánh tay', 'Đau ngang thắt lưng, cúi xuống nhặt đồ khó khăn', 'Đau khớp gối, khớp gối kêu lục cục, leo cầu thang bị nhói', 'Đau nhức xương khớp, cứng khớp buổi sáng', 'Bong gân, chấn thương thể thao, sưng đau cổ chân'],
         notes: 'Mặc trang phục rộng rãi, thoải mái thuận tiện cho việc vận động thăm khám khớp. Mang theo phim chụp X-Quang/MRI cũ.',
         standardDesc: 'Khám đánh giá tầm vận động khớp, chẩn đoán thoái hóa khớp, thoát vị đĩa đệm, viêm khớp dạng thấp và loãng xương.',
@@ -478,6 +485,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1599045118108-bf9954418b76?w=800&auto=format&fit=crop&q=80',
       },
       'nhi-khoa': {
+        standardName: 'Khám Nhi khoa & Dinh dưỡng trẻ em',
         symptoms: ['Trẻ sốt cao, ho sổ mũi, khò khè', 'Trẻ biếng ăn, chậm tăng cân, suy dinh dưỡng', 'Trẻ rối loạn tiêu hóa, tiêu chảy hoặc táo bón', 'Trẻ nổi ban, ngứa da, viêm họng tái phát', 'Khám sức khỏe định kỳ cho trẻ em'],
         notes: 'Mang theo sổ tiêm chủng và ghi chép lịch sử sốt/dị ứng thuốc của bé. Giữ ấm cho trẻ khi di chuyển.',
         standardDesc: 'Khám tổng quát thể trạng trẻ em, chẩn đoán bệnh lý hô hấp, tiêu hóa, dinh dưỡng và tư vấn phát triển toàn diện.',
@@ -487,6 +495,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1566004100631-35d015d6a491?w=800&auto=format&fit=crop&q=80',
       },
       'san-phu-khoa': {
+        standardName: 'Khám Phụ khoa & Siêu âm thai',
         symptoms: ['Rối loạn kinh nguyệt, trễ kinh, rong kinh', 'Khí hư bất thường, ngứa rát vùng kín', 'Đau bụng dưới âm ỉ vùng chậu', 'Khám thai định kỳ, tư vấn trước mang thai', 'Khám phụ khoa định kỳ tầm soát u xơ u nang'],
         notes: 'Khám phụ khoa nên thực hiện sau khi sạch kinh 3-5 ngày. Không thụt rửa âm đạo hoặc quan hệ trong 24h trước khám.',
         standardDesc: 'Khám phụ khoa định kỳ, siêu âm tử cung phần phụ, siêu âm thai 4D, tầm soát ung thư cổ tử cung Thinprep.',
@@ -496,6 +505,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1629909615184-74f495363b67?w=800&auto=format&fit=crop&q=80',
       },
       'mat': {
+        standardName: 'Khám Mắt & Đo khúc xạ chuyên sâu',
         symptoms: ['Mắt nhìn mờ, nhìn màn hình lâu bị mờ nhòe', 'Mỏi mắt, khô mắt, chảy nước mắt sống', 'Đỏ mắt, cộm ngứa mắt, đau nhức hốc mắt', 'Nhìn lóa đèn, thấy quầng sáng, giảm thị lực', 'Đo thị lực, kiểm tra cận thị viễn thị loạn thị'],
         notes: 'Tháo kính áp tròng ít nhất 24h trước khi đo khúc xạ. Mang theo kính mắt đang sử dụng để Bác sĩ đối chiếu.',
         standardDesc: 'Đo thị lực điện tử, soi đáy mắt, đo nhãn áp và chẩn đoán tật khúc xạ cận/viễn/loạn thị, viêm kết mạc.',
@@ -505,6 +515,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=800&auto=format&fit=crop&q=80',
       },
       'tai-mui-hong': {
+        standardName: 'Khám Nội soi Tai Mũi Họng',
         symptoms: ['Đau rát cổ họng, nuốt nước bọt thấy vướng vướng', 'Nghẹt mũi một bên hoặc hai bên, sổ mũi kéo dài', 'Sáng dậy hay hắt hơi, chảy mũi dị ứng, viêm xoang', 'Đau tai, ù tai, nghe kém, chảy dịch tai', 'Khàn tiếng, mất tiếng kéo dài'],
         notes: 'Nhịn ăn uống ít nhất 2 giờ trước khi nội soi để tránh phản xạ nôn khi đưa ống soi mềm vào vòm họng.',
         standardDesc: 'Nội soi dải tần hẹp tai mũi họng, chẩn đoán viêm xoang, viêm họng hạt, viêm amidan, viêm tai giữa và polyp.',
@@ -514,6 +525,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=800&auto=format&fit=crop&q=80',
       },
       'rang-ham-mat': {
+        standardName: 'Khám Nha khoa tổng quát & Điều trị răng',
         symptoms: ['Đau nhức răng, ê buốt răng khi ăn nóng lạnh', 'Sưng đau nướu, chảy máu chân răng khi đánh răng', 'Hôi miệng, cao răng mảng bám nhiều', 'Đau răng khôn mọc lệch, sưng má', 'Kiểm tra sâu răng và chăm sóc răng miệng định kỳ'],
         notes: 'Ăn nhẹ trước khi đến khám nha khoa. Vệ sinh răng miệng sạch sẽ trước giờ khám.',
         standardDesc: 'Khám kiểm tra tổng quát răng miệng, chụp X-quang răng, cạo vôi răng, trám răng sâu và điều trị tủy răng.',
@@ -523,6 +535,7 @@ async function main() {
         followupImg: 'https://images.unsplash.com/photo-1588776813677-77aaf5595b83?w=800&auto=format&fit=crop&q=80',
       },
       'da-lieu': {
+        standardName: 'Khám Soi da & Điều trị bệnh lý da liễu',
         symptoms: ['Nổi mẩn đỏ ngứa ngáy khắp người, ngứa về đêm', 'Nổi mề đay, dị ứng thời tiết hoặc mỹ phẩm', 'Mụn viêm, mụn ẩn, mụn trứng cá kéo dài', 'Viêm da cơ địa, khô bong tróc da, vảy nến', 'Da đầu nhiều gàu mảng, tóc rụng từng nắm', 'Nấm da, hắc lào, lang ben'],
         notes: 'Không trang điểm, không bôi kem đặc trị hoặc thuốc mỡ lên vùng da cần khám trong vòng 12h để bác sĩ soi da và chẩn đoán chính xác.',
         standardDesc: 'Khám soi da vi thể, chẩn đoán và điều trị mụn trứng cá, viêm da cơ địa, dị ứng, vảy nến và các bệnh lý ngoài da.',
@@ -556,7 +569,7 @@ async function main() {
       const specialtyServices = [
         {
           code: `CONSULT-${codeSuffix}-STANDARD`,
-          name: `Khám ${spec.name} trong giờ`,
+          name: specMeta.standardName || `Khám ${spec.name} chuyên sâu`,
           price: 220000,
           durationMin: 30,
           description: specMeta.standardDesc || `Khám chẩn đoán bệnh lý ${spec.name} trong giờ hành chính.`,
@@ -1121,7 +1134,6 @@ async function seedAppointmentScenarios(prisma, { accounts, branchMap }) {
     await prisma.$transaction(async tx => {
       const order = await tx.bookingOrder.create({ data: {
         accountId: profile.accountId, orderCode: 'ORD-' + scenario.code, groupType: 'SINGLE',
-        status: ['CANCELLED', 'EXPIRED'].includes(scenario.status) ? 'CANCELLED' : paid ? 'PAID' : 'UNPAID',
         totalAmount: total, note: '[DEMO] ' + scenario.status, createdAt,
       } });
       await tx.appointment.create({ data: {

@@ -187,11 +187,22 @@ export class UsersService implements IUsersService {
   }
 
   async findUsersWithPagination(options: FindUsersOptions): Promise<UsersPaginatedResult> {
+    let scopedBranchId: number | undefined;
+    if (options.requesterId) {
+      const requester = await this.prisma.user.findUnique({
+        where: { id: options.requesterId },
+        select: { role: true, branchId: true },
+      });
+      if (requester?.role === 'BRANCH_MANAGER') {
+        scopedBranchId = requester.branchId ?? -1;
+      }
+    }
     const where: Prisma.UserWhereInput = {
       email: options.email ? { contains: options.email.trim(), mode: 'insensitive' } : undefined,
       fullName: options.name ? { contains: options.name.trim(), mode: 'insensitive' } : undefined,
       isBlocked: options.isBlocked,
       isDeleted: options.isDeleted ?? false,
+      ...(scopedBranchId !== undefined ? { branchId: scopedBranchId } : {}),
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
@@ -210,7 +221,6 @@ export class UsersService implements IUsersService {
               isOnlineConsultationEnabled: true,
               isActive: true,
               biography: true,
-              slotDuration: true,
               isFeatured: true,
               avatarUrl: true,
               specialties: {

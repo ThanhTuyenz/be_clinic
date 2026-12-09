@@ -7,7 +7,7 @@ import { SystemCatalogService } from './system-catalog.service.js'
 import { UpdatePackageReceptionDto } from './dtos/update-package-reception.dto.js'
 import { BranchGeocodingService } from './branch-geocoding.service.js'
 import { BranchManagementService } from './branch-management.service.js'
-import { AssignBranchManagerDto } from './dtos/assign-branch-manager.dto.js'
+import { AssignBranchManagerDto, RemoveBranchManagerDto } from './dtos/assign-branch-manager.dto.js'
 
 @ApiTags('System catalog') @ApiBearerAuth('access-token') @SkipPermissions() @Controller('admin/catalog')
 export class SystemCatalogController {
@@ -19,6 +19,10 @@ export class SystemCatalogController {
   @Patch('branches/:branchId/manager')
   assignManager(@Req() req: Request, @Param('branchId', ParseIntPipe) branchId: number, @Body() body: AssignBranchManagerDto) {
     return this.management.assign(req.user!.id, branchId, body)
+  }
+  @Delete('branches/:branchId/manager')
+  removeManager(@Req() req: Request, @Param('branchId', ParseIntPipe) branchId: number, @Body() body: RemoveBranchManagerDto) {
+    return this.management.remove(req.user!.id, branchId, body)
   }
   @Post('branches/geocode')
   geocodeBranch(@Req() req: Request, @Body('address') address: string) {

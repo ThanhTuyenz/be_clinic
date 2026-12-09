@@ -11,12 +11,18 @@ import { CreatePackageReceptionSlotsDto, UpdatePackageReceptionSlotDto } from '.
 @ApiTags('PackageReceptionSlots')
 @ApiBearerAuth('access-token')
 @Controller('package-reception-slots')
-@Roles('BRANCH_MANAGER')
+@Roles('BRANCH_MANAGER', 'CHAIN_MANAGER')
 @UseGuards(RolesGuard)
 @SkipPermissions()
 export class PackageReceptionSlotsController {
   constructor(private readonly slots: PackageReceptionSlotsService) {}
-  @Get() list(@Req() req: Request, @Query('servicePackageId', new ParseIntPipe({ optional: true })) packageId?: number) { return this.slots.list(req.user!.id, packageId); }
+  @Get() list(
+    @Req() req: Request,
+    @Query('servicePackageId', new ParseIntPipe({ optional: true })) packageId?: number,
+    @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
+  ) {
+    return this.slots.list(req.user!.id, packageId, branchId);
+  }
   @Post() create(@Req() req: Request, @Body() input: CreatePackageReceptionSlotsDto) { return this.slots.create(req.user!.id, input); }
   @Patch(':id') update(@Req() req: Request, @Param('id', ParseIntPipe) id: number, @Body() input: UpdatePackageReceptionSlotDto) { return this.slots.update(req.user!.id, id, input); }
 }

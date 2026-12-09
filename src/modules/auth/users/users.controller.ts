@@ -58,7 +58,7 @@ export class UsersController {
     summary:
       'Danh sách người dùng (phân trang, admin; lọc tùy chọn theo email, họ tên)',
   })
-  findAll(@Query() query: UsersPaginationQueryDto) {
+  findAll(@Req() request: Request, @Query() query: UsersPaginationQueryDto) {
     return this.usersService.findUsersWithPagination({
       page: query.page,
       limit: query.limit,
@@ -66,6 +66,7 @@ export class UsersController {
       name: query.name,
       isBlocked: query.isBlocked,
       isDeleted: query.isDeleted,
+      requesterId: request.user?.id,
     });
   }
 

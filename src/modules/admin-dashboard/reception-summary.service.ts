@@ -134,8 +134,8 @@ export class ReceptionSummaryService {
       date: dateKey,
       appointments: {
         total: hold + confirmed + checkedIn + examined + cancelled + noShow,
-        pending: hold,
-        confirmed: confirmed + checkedIn,
+        pending: hold + confirmed,
+        confirmed: checkedIn,
         examined,
         cancelled,
         hold,
@@ -152,7 +152,9 @@ export class ReceptionSummaryService {
       sourcesToday,
       patientsTotal,
       todayActions: {
+        pendingTotal: hold + confirmed,
         unpaidPending,
+        readyToConfirm: bookedWaitingCheckIn,
         bookedWaitingCheckIn,
       },
     }
