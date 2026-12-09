@@ -69,10 +69,12 @@ export class SystemCatalogService {
       where: { isActive: true },
       include: { specialty: true },
     })
+    const pruned = await this.embeddingService.pruneInactivePackageVectors(packages.map(pkg => pkg.id))
     for (const pkg of packages) {
       await this.syncPackageVector(pkg)
     }
-    return { message: 'Đã đồng bộ vector embedding vào Redis', total: packages.length }
+    await this.invalidatePublicCache()
+    return { message: 'Đã đồng bộ vector embedding và dọn cache Redis', total: packages.length, pruned }
   }
 
   private async manager(userId: string) {
