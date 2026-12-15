@@ -1,9 +1,11 @@
 import { RECEPTION_SLOT_LOCATION_SELECT, APPOINTMENT_BRANCH_FIELDS, appointmentBranch, appointmentBranchId } from './helpers/appointment-branch.helper.js';
 import { appointmentTransaction, releaseCancelledHoldVoucher } from './helpers/appointment-mutation.helper.js';
+import { assertCheckInDate } from './helpers/check-in-date.js';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { isUuid } from '../../common/utils/staff.utils.js';
+import { vietnamDateRange } from '../../common/utils/vietnam-date-range.js';
 import { PrismaService } from '../../infrastructure/database/prisma/prisma.service.js';
 import { MailsService } from '../../infrastructure/mail/mails.service.js';
 import { RealtimeGateway } from '../../infrastructure/realtime/realtime.gateway.js';
@@ -77,17 +79,12 @@ export class AppointmentsService {
         } } },
       ] });
     }
-    const start = query.from ? parseAppointmentDate(query.from) : undefined;
-    const end = query.to ? parseAppointmentDate(query.to) : undefined;
-    if (start && end && start > end) throw new BadRequestException('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc');
-    if (end) end.setUTCDate(end.getUTCDate() + 1);
+    const start = query.from ? vietnamDateRange(query.from).from : undefined;
+    const end = query.to ? vietnamDateRange(query.to).to : undefined;
+    if (start && end && start >= end) throw new BadRequestException('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc');
     if (start || end) {
       const range = { ...(start ? { gte: start } : {}), ...(end ? { lt: end } : {}) };
-      filters.push({
-        OR: [
-          { scheduleSlot: { schedule: { workDate: range } } }, { receptionSlot: { date: range } }, { checkedInAt: range }, { createdAt: range },
-        ]
-      });
+      filters.push({ createdAt: range });
     }
     const term = query.q?.trim();
     if (term) filters.push({
@@ -173,6 +170,7 @@ export class AppointmentsService {
     if (requestedQueue != null && (!Number.isInteger(requestedQueue) || requestedQueue < 1)) throw new BadRequestException('Số thứ tự phải là số nguyên dương');
     let refundRequested = false;
     const row = await appointmentTransaction(this.prisma, async tx => {
+      if (status === 'CHECKED_IN') assertCheckInDate(current);
       if (current.status === 'HOLD' && status === 'CONFIRMED') {
         const paid = await tx.invoice.findFirst({
           where: { status: 'PAID', bookingOrderId: current.bookingOrderId }, select: { id: true },

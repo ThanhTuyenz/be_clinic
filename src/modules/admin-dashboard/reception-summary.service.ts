@@ -1,6 +1,7 @@
 import { appointmentBranchWhere } from '../appointments/helpers/appointment-branch.helper.js';
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { getStaffUser, parseDateRange } from '../../common/utils/staff.utils.js';
+import { getStaffUser } from '../../common/utils/staff.utils.js';
+import { vietnamDateRange } from '../../common/utils/vietnam-date-range.js';
 import { PrismaService } from '../../infrastructure/database/prisma/prisma.service.js';
 
 @Injectable()
@@ -20,17 +21,11 @@ export class ReceptionSummaryService {
       if (requestedBranchId !== undefined && !assignedBranchIds.includes(requestedBranchId)) throw new ForbiddenException('Không có quyền xem thống kê chi nhánh này')
       branchId = requestedBranchId !== undefined ? requestedBranchId : assignedBranchIds[0]
     }
-    const { from, to, dateKey } = parseDateRange(query?.date)
+    const { from, to, dateKey } = vietnamDateRange(query?.date)
 
     const appointmentWhere: any = {
       AND: [
-        {
-          OR: [
-            { scheduleSlot: { schedule: { workDate: { gte: from, lt: to } } } },
-            { checkedInAt: { gte: from, lt: to } },
-            { createdAt: { gte: from, lt: to } },
-          ],
-        },
+        { createdAt: { gte: from, lt: to } },
       ],
     }
     if (branchId) {
