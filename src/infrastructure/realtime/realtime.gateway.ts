@@ -38,6 +38,7 @@ export interface AppointmentStatusChangedPayload {
   previousStatus?: string;
   bookingCode?: string;
   branchId?: number;
+  doctorId?: string;
 }
 
 @WebSocketGateway({
@@ -143,6 +144,9 @@ export class RealtimeGateway
         this.server.emit(REALTIME_EVENTS.APPOINTMENT_STATUS_CHANGED, payload);
         if (payload.branchId) {
           this.server.to(REALTIME_ROOMS.BRANCH(payload.branchId)).emit(REALTIME_EVENTS.APPOINTMENT_STATUS_CHANGED, payload);
+        }
+        if (payload.doctorId) {
+          this.server.to(REALTIME_ROOMS.DOCTOR(payload.doctorId)).emit(REALTIME_EVENTS.APPOINTMENT_STATUS_CHANGED, payload);
         }
       }
     } catch (err) {

@@ -10,7 +10,7 @@ import { getAppointmentRefundQuote, requestAppointmentRefund, type AppointmentRe
 import { CancelAppointmentDto } from './dtos/cancel-appointment.dto.js';
 import { PATIENT_CANCELLATION_REASONS } from './cancellation-reasons.js';
 import { RescheduleAppointmentDto } from './dtos/reschedule-appointment.dto.js';
-import { assertPatientSlotAvailable, assertRescheduleDestination, releaseAppointmentSlot, transferAppointmentSlot, appointmentDateTime } from './helpers/appointment.helper.js';
+import { assertPatientSlotAvailable, assertRescheduleDestination, isLateCheckIn, releaseAppointmentSlot, sortDoctorQueueAppointments, transferAppointmentSlot, appointmentDateTime } from './helpers/appointment.helper.js';
 
 const PATIENT_MUTATION_INCLUDE = {
   receptionSlot: { select: { ...RECEPTION_SLOT_LOCATION_SELECT, date: true, startTime: true, endTime: true } },
@@ -334,6 +334,153 @@ export class PatientAppointmentsService {
       refund: refundResult,
       message: !isPaid ? 'Hủy lịch khám thành công. Slot khám đã được giải phóng.'
         : `Hủy lịch khám thành công. ${refundStatusNote}`,
+    };
+  }
+
+  async getQueueStatus(accountId: string, appointmentId: string) {
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      select: {
+        id: true,
+        bookingCode: true,
+        status: true,
+        queueNumber: true,
+        checkedInAt: true,
+        receptionSlotId: true,
+        bookingMethod: { select: { code: true } },
+        bookingOrder: { select: { accountId: true } },
+        patientProfile: { select: { accountId: true } },
+        scheduleSlot: {
+          select: {
+            startTime: true,
+            endTime: true,
+            schedule: {
+              select: {
+                doctorId: true,
+                workDate: true,
+                doctor: { select: { id: true, academicRank: true, user: { select: { fullName: true } } } },
+                room: { select: { code: true, name: true } },
+                branch: { select: { id: true, name: true } },
+              },
+            },
+          },
+        },
+        receptionSlot: {
+          select: {
+            date: true,
+            startTime: true,
+            endTime: true,
+            receptionSchedule: { select: { branch: { select: { id: true, name: true } } } },
+          },
+        },
+      },
+    });
+    if (!appointment) throw new NotFoundException('Không tìm thấy lịch hẹn');
+    if (appointment.patientProfile.accountId !== accountId && appointment.bookingOrder?.accountId !== accountId) {
+      throw new ForbiddenException('Không có quyền xem hàng đợi của lịch hẹn này');
+    }
+
+    const isHealthPackage = appointment.bookingMethod?.code === 'HEALTH_PACKAGE' || !appointment.scheduleSlot;
+    const workDate = appointment.receptionSlot?.date ?? appointment.scheduleSlot?.schedule.workDate ?? null;
+    const startTime = (appointment.receptionSlot?.startTime ?? appointment.scheduleSlot?.startTime)?.toISOString().slice(11, 16) ?? null;
+    const endTime = (appointment.receptionSlot?.endTime ?? appointment.scheduleSlot?.endTime)?.toISOString().slice(11, 16) ?? null;
+    const appointmentDate = workDate ? workDate.toISOString().slice(0, 10) : null;
+    const doctor = appointment.scheduleSlot?.schedule.doctor
+      ? {
+          id: appointment.scheduleSlot.schedule.doctor.id,
+          fullName: appointment.scheduleSlot.schedule.doctor.user.fullName,
+          academicRank: appointment.scheduleSlot.schedule.doctor.academicRank,
+        }
+      : null;
+    const room = appointment.scheduleSlot?.schedule.room ?? null;
+    const branch = appointment.scheduleSlot?.schedule.branch ?? appointment.receptionSlot?.receptionSchedule.branch ?? null;
+
+    if (isHealthPackage || !doctor || !workDate) {
+      return {
+        appointmentId: appointment.id,
+        bookingCode: appointment.bookingCode,
+        status: appointment.status,
+        queueNumber: null,
+        checkedInAt: appointment.checkedInAt ? appointment.checkedInAt.toISOString() : null,
+        isLateCheckIn: false,
+        appointmentDate,
+        startTime,
+        endTime,
+        doctor,
+        room,
+        branch,
+        isHealthPackage,
+        totalWaiting: 0,
+        aheadCount: null,
+        currentQueueNumber: null,
+        queue: [],
+      };
+    }
+
+    const checkedInRows = await this.prisma.appointment.findMany({
+      where: {
+        status: 'CHECKED_IN',
+        receptionSlotId: null,
+        scheduleSlot: {
+          schedule: {
+            doctorId: doctor.id,
+            workDate,
+          },
+        },
+      },
+      select: {
+        id: true,
+        queueNumber: true,
+        checkedInAt: true,
+        scheduleSlot: { select: { startTime: true, endTime: true, schedule: { select: { workDate: true } } } },
+      },
+    });
+
+    const sorted = sortDoctorQueueAppointments(
+      checkedInRows.map(row => ({
+        id: row.id,
+        appointmentDate: row.scheduleSlot?.schedule.workDate.toISOString().slice(0, 10) ?? appointmentDate,
+        startTime: row.scheduleSlot?.startTime.toISOString().slice(11, 16) ?? null,
+        endTime: row.scheduleSlot?.endTime.toISOString().slice(11, 16) ?? null,
+        checkedInAt: row.checkedInAt ? row.checkedInAt.toISOString() : null,
+        visitQueueNumber: row.queueNumber,
+      })),
+    );
+
+    const myIndex = sorted.findIndex(item => item.id === appointment.id);
+    const selfSortable = {
+      id: appointment.id,
+      appointmentDate,
+      startTime,
+      endTime,
+      checkedInAt: appointment.checkedInAt ? appointment.checkedInAt.toISOString() : null,
+      visitQueueNumber: appointment.queueNumber,
+    };
+
+    return {
+      appointmentId: appointment.id,
+      bookingCode: appointment.bookingCode,
+      status: appointment.status,
+      queueNumber: appointment.queueNumber,
+      checkedInAt: selfSortable.checkedInAt,
+      isLateCheckIn: isLateCheckIn(selfSortable),
+      appointmentDate,
+      startTime,
+      endTime,
+      doctor,
+      room,
+      branch,
+      isHealthPackage: false,
+      totalWaiting: sorted.length,
+      aheadCount: myIndex >= 0 ? myIndex : null,
+      currentQueueNumber: sorted[0]?.visitQueueNumber ?? null,
+      queue: sorted.map((item, idx) => ({
+        position: idx + 1,
+        queueNumber: item.visitQueueNumber,
+        isMe: item.id === appointment.id,
+        isLateCheckIn: isLateCheckIn(item),
+        startTime: item.startTime,
+      })),
     };
   }
 

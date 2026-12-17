@@ -79,6 +79,50 @@ export async function computeQueueNumber(
   return 1;
 }
 
+type QueueSortableAppointment = {
+  id: string;
+  appointmentDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  checkedInAt?: string | null;
+  visitQueueNumber?: number | null;
+};
+
+export function isLateCheckIn(item: QueueSortableAppointment): boolean {
+  if (!item.checkedInAt || !item.appointmentDate) return false;
+  const datePart = String(item.appointmentDate).slice(0, 10);
+  const boundaryTime = String(item.endTime || item.startTime || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart) || !/^\d{2}:\d{2}/.test(boundaryTime)) return false;
+  const checkedInMs = Date.parse(item.checkedInAt);
+  const deadlineMs = Date.parse(`${datePart}T${boundaryTime.slice(0, 5)}:00+07:00`);
+  if (!Number.isFinite(checkedInMs) || !Number.isFinite(deadlineMs)) return false;
+  return checkedInMs > deadlineMs;
+}
+
+export function sortDoctorQueueAppointments<T extends QueueSortableAppointment>(items: T[]): T[] {
+  return [...items].sort((a, b) => {
+    const dateOrder = String(a.appointmentDate || '').localeCompare(String(b.appointmentDate || ''));
+    if (dateOrder) return dateOrder;
+    const lateA = isLateCheckIn(a);
+    const lateB = isLateCheckIn(b);
+    if (lateA !== lateB) return lateA ? 1 : -1;
+
+    const qA = a.visitQueueNumber ?? Number.MAX_SAFE_INTEGER;
+    const qB = b.visitQueueNumber ?? Number.MAX_SAFE_INTEGER;
+    const tA = a.checkedInAt ? Date.parse(a.checkedInAt) : Number.MAX_SAFE_INTEGER;
+    const tB = b.checkedInAt ? Date.parse(b.checkedInAt) : Number.MAX_SAFE_INTEGER;
+
+    if (lateA) {
+      if (tA !== tB) return tA - tB;
+      if (qA !== qB) return qA - qB;
+    } else {
+      if (qA !== qB) return qA - qB;
+      if (tA !== tB) return tA - tB;
+    }
+    return String(a.startTime || '99:99').localeCompare(String(b.startTime || '99:99')) || a.id.localeCompare(b.id);
+  });
+}
+
 // Rescheduling validation
 type ReceptionPackage = Prisma.ServicePackageGetPayload<{ select: typeof PACKAGE_RECEPTION_SELECT }>;
 

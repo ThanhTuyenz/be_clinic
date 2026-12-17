@@ -21,6 +21,7 @@ import {
   assertAppointmentAccess,
   loadAppointmentActor,
   computeQueueNumber,
+  sortDoctorQueueAppointments,
   assertRescheduleDestination,
   releaseAppointmentSlot,
   transferAppointmentSlot,
@@ -60,9 +61,9 @@ export class AppointmentsService {
     }
     const rows = await this.prisma.appointment.findMany({
       where, include: appointmentInclude(),
-      orderBy: [{ scheduleSlot: { schedule: { workDate: 'asc' } } }, { checkedInAt: 'asc' }, { queueNumber: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ scheduleSlot: { schedule: { workDate: 'asc' } } }, { queueNumber: 'asc' }, { checkedInAt: 'asc' }, { createdAt: 'asc' }],
     });
-    return { appointments: rows.map(serialize) };
+    return { appointments: sortDoctorQueueAppointments(rows.map(serialize)) };
   }
 
   // Danh sách lịch khám cho bộ phận tiếp nhận
@@ -100,7 +101,7 @@ export class AppointmentsService {
       where: { AND: filters }, include: appointmentInclude(), orderBy: { createdAt: 'desc' },
       take: Math.min(Math.max(Number.parseInt(query.limit || '', 10) || 200, 1), 500),
     });
-    return { appointments: rows.map(serialize) };
+    return { appointments: sortDoctorQueueAppointments(rows.map(serialize)) };
   }
 
 
@@ -141,7 +142,7 @@ export class AppointmentsService {
     const rows = await this.prisma.appointment.findMany({
       where: recordScope, include: appointmentInclude(), orderBy: { createdAt: 'desc' }, take: 50,
     });
-    return { appointments: rows.map(serialize) };
+    return { appointments: sortDoctorQueueAppointments(rows.map(serialize)) };
   }
 
   async updateStatus(userId: string, appointmentId: string, input: StatusInput) {
@@ -225,7 +226,11 @@ export class AppointmentsService {
       }
     }
     try {
-      this.realtimeGateway.emitAppointmentStatusChanged({ appointmentId, status: row.status, previousStatus: current.status, bookingCode: row.bookingCode, branchId: appointmentBranchId(row) });
+      this.realtimeGateway.emitAppointmentStatusChanged({
+        appointmentId, status: row.status, previousStatus: current.status,
+        bookingCode: row.bookingCode, branchId: appointmentBranchId(row),
+        doctorId: row.scheduleSlot?.schedule.doctorId,
+      });
     } catch { /* Realtime is best effort after commit. */ }
     if (status === 'COMPLETED' && current.status !== 'COMPLETED') {
       this.recommendationService.invalidateCache(current.patientProfileId).catch(() => { });

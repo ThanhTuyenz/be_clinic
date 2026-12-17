@@ -112,6 +112,9 @@ export class AiAssistantService {
       text: { format: INTAKE_FORMAT },
       max_output_tokens: this.intakeMaxOutputTokens,
     }, signal, this.intakeModel);
+
+
+
     const intakeDurationMs = Date.now() - intakeStartedAt;
     this.recordIntakeDuration(intakeDurationMs);
     this.logger.debug({
