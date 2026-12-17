@@ -57,6 +57,13 @@ export class PatientAppointmentsController {
     return this.appointmentConfirmationService.issueCheckInPass(id, request.user!.id);
   }
 
+  @Get(':id/queue-status')
+  @ApiOperation({ summary: 'Xem trạng thái hàng đợi realtime của bác sĩ cho lịch hẹn' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  queueStatus(@Req() request: Request, @Param('id') id: string) {
+    return this.appointments.getQueueStatus(request.user!.id, id);
+  }
+
   @Get(':id/google-calendar-url')
   @ApiOperation({ summary: 'Sinh URL thêm lịch hẹn vào Google Calendar' })
   async googleCalendarUrl(@Req() request: Request, @Param('id') id: string) {

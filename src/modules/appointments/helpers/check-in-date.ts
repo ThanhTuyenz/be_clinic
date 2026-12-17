@@ -11,6 +11,6 @@ export function assertCheckInDate(appointment: {
   }
   const today = new Date(now.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   if (date.toISOString().slice(0, 10) !== today) {
-    throw new BadRequestException('Chỉ được check-in trong đúng ngày khám theo giờ Việt Nam.');
+    throw new BadRequestException('Chỉ được check-in trong ngày khám.');
   }
 }
