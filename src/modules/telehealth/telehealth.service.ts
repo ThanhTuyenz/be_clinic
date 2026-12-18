@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { TelehealthChatCache } from './telehealth-chat-cache.service.js';
 import { PrismaService } from '../../infrastructure/database/prisma/prisma.service.js';
-import { appointmentDateTime } from '../appointments/helpers/appointment.helper.js';
 import { ChatMessagePayload, TelehealthPeer, TelehealthRoomState } from './types/telehealth.types.js';
 
 @Injectable()
@@ -52,12 +51,11 @@ export class TelehealthService {
       throw new ForbiddenException('Lịch hẹn chưa được xác nhận hoặc đã kết thúc.');
     }
     const slot = appointment.scheduleSlot;
-    if (!slot) throw new ForbiddenException('Không xác định được khung giờ tư vấn. Vui lòng liên hệ phòng khám.');
-    const opensAt = appointmentDateTime(slot.schedule.workDate, slot.startTime).getTime() - 15 * 60_000;
-    const closesAt = appointmentDateTime(slot.schedule.workDate, slot.endTime).getTime();
-    const now = Date.now();
-    if (now < opensAt) throw new ForbiddenException('Phòng tư vấn chỉ mở trước giờ hẹn 15 phút. Vui lòng quay lại đúng giờ.');
-    if (now >= closesAt) throw new ForbiddenException('Đã hết khung giờ tư vấn, không thể vào phòng. Vui lòng liên hệ phòng khám để được hỗ trợ.');
+    if (!slot) throw new ForbiddenException('Không xác định được ngày tư vấn. Vui lòng liên hệ phòng khám.');
+    const today = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    if (slot.schedule.workDate.toISOString().slice(0, 10) !== today) {
+      throw new ForbiddenException('Chỉ được vào phòng tư vấn trực tuyến trong ngày khám.');
+    }
   }
 
   async getSocketPeer(appointmentId: string, userId: string, socketId: string) {
