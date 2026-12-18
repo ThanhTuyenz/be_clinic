@@ -454,8 +454,19 @@ export class BookingService {
   }
 
   private rethrowCheckoutError(error: unknown): never {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code)) {
-      const target = String(error.meta?.target ?? '');
+    const err = error as any;
+    const code = String(err?.code ?? '');
+    const originalCode = String(err?.meta?.driverAdapterError?.cause?.originalCode ?? err?.cause?.originalCode ?? '');
+    const message = String(err?.message ?? '').toLowerCase();
+    const isSerializationOrUnique =
+      ['P2002', 'P2034', '40001', '23505'].includes(code) ||
+      ['40001', '40P01', '23505'].includes(originalCode) ||
+      message.includes('could not serialize access') ||
+      message.includes('write conflict') ||
+      message.includes('deadlock detected');
+
+    if (isSerializationOrUnique) {
+      const target = String(err?.meta?.target ?? err?.meta?.driverAdapterError?.cause?.constraint?.index ?? '');
       if (target.includes('appointments_one_pending_payment_per_patient')) {
         throw new ConflictException('Người bệnh đang có một lịch chờ thanh toán. Vui lòng hoàn tất thanh toán hoặc thử lại sau khi thời gian giữ chỗ kết thúc');
       }

@@ -5,7 +5,17 @@ import { releaseVoucherUsage } from '../../vouchers/vouchers.service.js';
 
 export function appointmentTransaction<T>(prisma: PrismaService, execute: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
   return prisma.$transaction(execute, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch((error: unknown) => {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code)) {
+    const err = error as any;
+    const code = String(err?.code ?? '');
+    const originalCode = String(err?.meta?.driverAdapterError?.cause?.originalCode ?? err?.cause?.originalCode ?? '');
+    const message = String(err?.message ?? '').toLowerCase();
+    if (
+      ['P2002', 'P2034', '40001', '23505'].includes(code) ||
+      ['40001', '40P01', '23505'].includes(originalCode) ||
+      message.includes('could not serialize access') ||
+      message.includes('write conflict') ||
+      message.includes('deadlock detected')
+    ) {
       throw new ConflictException('Lịch hẹn vừa được cập nhật hoặc bị trùng. Vui lòng tải lại và thử lại.');
     }
     throw error;
