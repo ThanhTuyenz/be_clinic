@@ -5,7 +5,6 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { isUuid } from '../../common/utils/staff.utils.js';
-import { vietnamDateRange } from '../../common/utils/vietnam-date-range.js';
 import { PrismaService } from '../../infrastructure/database/prisma/prisma.service.js';
 import { MailsService } from '../../infrastructure/mail/mails.service.js';
 import { RealtimeGateway } from '../../infrastructure/realtime/realtime.gateway.js';
@@ -80,12 +79,17 @@ export class AppointmentsService {
         } } },
       ] });
     }
-    const start = query.from ? vietnamDateRange(query.from).from : undefined;
-    const end = query.to ? vietnamDateRange(query.to).to : undefined;
-    if (start && end && start >= end) throw new BadRequestException('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc');
-    if (start || end) {
-      const range = { ...(start ? { gte: start } : {}), ...(end ? { lt: end } : {}) };
-      filters.push({ createdAt: range });
+    const workDateFrom = query.from ? parseAppointmentDate(query.from) : undefined;
+    const workDateTo = query.to ? parseAppointmentDate(query.to) : undefined;
+    if (workDateFrom && workDateTo && workDateFrom > workDateTo) throw new BadRequestException('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc');
+    if (workDateFrom || workDateTo) {
+      const dateRange = { ...(workDateFrom ? { gte: workDateFrom } : {}), ...(workDateTo ? { lte: workDateTo } : {}) };
+      filters.push({
+        OR: [
+          { scheduleSlot: { schedule: { workDate: dateRange } } },
+          { receptionSlot: { date: dateRange } },
+        ],
+      });
     }
     const term = query.q?.trim();
     if (term) filters.push({
