@@ -723,8 +723,8 @@ export class PaymentService {
       return { success: false, message: 'Số tài khoản phải gồm từ 6 đến 20 chữ số' };
     }
 
-    const clientId = this.configService.get<string>('VIETQR_CLIENT_ID');
-    const apiKey = this.configService.get<string>('VIETQR_API_KEY');
+    const clientId = this.configService.get<string>('VIETQR_CLIENT_ID') || this.configService.get<string>('CLIENT_ID_VIETQR');
+    const apiKey = this.configService.get<string>('VIETQR_API_KEY') || this.configService.get<string>('API_KEY_VIETQR');
 
     // 1. Nếu có cấu hình VietQR API key -> Gọi API VietQR chính thức
     if (clientId && apiKey) {

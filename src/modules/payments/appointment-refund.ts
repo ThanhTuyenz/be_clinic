@@ -88,9 +88,9 @@ export async function requestAppointmentRefund(tx: Prisma.TransactionClient, inp
   const request = {
     ...(existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {}),
     ...quote, requestedAt, reason: input.reason,
-    approvalStatus: quote.refundAmount === 0 ? 'NOT_ELIGIBLE' : quote.requiresManualReview ? 'PENDING_REVIEW' : 'APPROVED',
-    approvedAt: quote.requiresManualReview ? null : requestedAt,
-    approvedBy: quote.requiresManualReview ? null : 'SYSTEM',
+    approvalStatus: quote.refundAmount === 0 ? 'NOT_ELIGIBLE' : 'PENDING_REVIEW',
+    approvedAt: null,
+    approvedBy: null,
     ...(input.reconcileExisting ? { reconciledAt: new Date().toISOString() } : {}),
     ...(input.refundBank && quote.refundAmount !== 0 ? { refundBank: input.refundBank } : {}),
   };
