@@ -188,7 +188,7 @@ export class RecommendationService {
       if (!pkg || seen.has(pkg.id)) return [];
       seen.add(pkg.id);
       return [{
-        ...item, code: pkg.code, slug: pkg.slug || undefined, name: pkg.name, price: Number(pkg.price),
+        ...item, code: pkg.code, slug: pkg.slug || undefined, name: pkg.name, imageUrl: pkg.imageUrl, price: Number(pkg.price),
         durationMin: pkg.durationMin, specialtyId: pkg.specialtyId, specialtyName: pkg.specialty?.name || 'Đa khoa',
         sourceType: source === 'PROFILE' ? 'PROFILE_AI' as const : item.sourceType || 'RECENT_VIEW' as const
       }];

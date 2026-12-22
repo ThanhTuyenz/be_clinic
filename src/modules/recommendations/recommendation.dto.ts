@@ -6,6 +6,7 @@ export interface RecommendedPackageItemDto {
   code: string;
   slug?: string;
   name: string;
+  imageUrl?: string;
   price: number;
   durationMin?: number;
   specialtyId?: number | null;

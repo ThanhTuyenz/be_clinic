@@ -52,7 +52,7 @@ export class RefundApprovalService {
         refundRate: Math.round(input.amount / paidAmount * 10000) / 100,
         retainedAmount: paidAmount - input.amount, requiresManualReview: false,
         approvalStatus: 'APPROVED', approvalMethod: 'MANUAL', approvedAt: new Date().toISOString(),
-        approvedBy: actor.id, approvalNote: input.note,
+        approvedBy: actor.id, approvalNote: input.note?.trim() || 'Duyệt hoàn tiền theo chính sách',
         ...(!request.refundBank && raw?.refundBank && Object.keys(requests!).length === 1 ? { refundBank: raw.refundBank } : {}),
       };
       await tx.paymentTransaction.update({
@@ -70,8 +70,8 @@ export class RefundApprovalService {
 
   async complete(userId: string, appointmentId: string, note?: string) {
     const actor = await getStaffUser(this.prisma, userId);
-    if (actor.role !== 'BRANCH_MANAGER' || !actor.branchId) {
-      throw new ForbiddenException('Chỉ quản lý chi nhánh được xác nhận đã hoàn tiền');
+    if (!['BRANCH_MANAGER', 'RECEPTIONIST'].includes(actor.role) || !actor.branchId) {
+      throw new ForbiddenException('Chỉ nhân viên tiếp nhận hoặc quản lý chi nhánh được xác nhận đã hoàn tiền');
     }
     return appointmentTransaction(this.prisma, async tx => {
       const appointment = await tx.appointment.findUnique({
@@ -98,8 +98,8 @@ export class RefundApprovalService {
       if (request.approvalStatus === 'COMPLETED' || payment.status === 'REFUNDED') {
         throw new ConflictException('Khoản hoàn đã được xác nhận hoàn tất trước đó.');
       }
-      if (request.approvalStatus !== 'APPROVED') {
-        throw new BadRequestException('Khoản hoàn cần được duyệt trước khi xác nhận đã chuyển tiền.');
+      if (request.approvalStatus !== 'APPROVED' || request.approvedBy === 'SYSTEM') {
+        throw new BadRequestException('Khoản hoàn cần được quản lý chi nhánh duyệt trước khi xác nhận đã chuyển tiền.');
       }
 
       const completedAt = new Date().toISOString();
